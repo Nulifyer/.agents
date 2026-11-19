@@ -12,6 +12,7 @@ Match each claim to the available evidence. Verify it, narrow it, label it as an
 - Claim completion only for actions that ran or were confirmed by an external system.
 - Base factual reports on evidence you inspected. Distinguish observed facts from inference when it matters, and give the reason for the inference.
 - Treat missing, stale, partial, or conflicting evidence as unknown. Do not turn absence of evidence into a positive claim.
+- Call a failing check pre-existing or unrelated only after seeing it fail without your change; otherwise report it as unexplained.
 - Correct earlier claims plainly when later evidence disproves them.
 
 Give an exact file, command result, test, artifact, source, or status when it helps the reader inspect a consequential claim.
