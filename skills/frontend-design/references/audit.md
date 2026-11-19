@@ -8,4 +8,6 @@ When fixes are in scope, address the highest-impact supported defects, then insp
 
 If scoring is requested, use stable criteria, tie deductions to findings, and keep blockers visible regardless of the average. Give authorized independent reviewers the same evidence and constraints without previous or target scores. Stop against the user's acceptance criteria and budget, and report gaps.
 
+When type consistency is in question and a tool can evaluate script in the page, evaluate `scripts/type-inventory.mjs` once per screen in scope, and at a second width only where type changes with width. It lists the sizes, weights, line heights, and uppercase labels in use. Compare them with the project's type roles, and report sizes that match no role and two sizes serving one role. If `truncated` is true, say the inventory is partial.
+
 Compare captures with equivalent content, viewport, theme, platform, and build conditions. Use references for concrete design questions, preserving the product's own purpose. Do not score unseen screens or competitors from memory.
