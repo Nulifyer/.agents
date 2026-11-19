@@ -11,7 +11,8 @@ Scale the description to the change:
 - A larger or riskier change should make the problem, chosen approach,
   measurements or evidence, tradeoffs, operational consequences, and remaining
   gaps easy to find.
-- UI changes need before-and-after images. Motion or timing changes need a short
+- UI changes need before-and-after images, including the entry point when adding
+  or changing how people reach a feature. Motion or timing changes need a short
   recording. Keep review-only media out of the repository unless its conventions
   say otherwise.
 
