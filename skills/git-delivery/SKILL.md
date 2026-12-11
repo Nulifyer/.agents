@@ -28,12 +28,20 @@ Read multiple references when the request spans those stages.
 - Read applicable repository instructions before choosing branch, commit, test,
   push, or change-request behavior. Inspect the repository template when its
   delivery requirements are unclear.
+- Follow the repository's branch policy, then the host's. When neither states
+  one, commit on the current branch and do not create a branch unasked.
+- Use non-interactive Git commands. Prompt- or editor-driven commands such as
+  `git add -p` or `git rebase -i` can hang an agent.
 - Editing, fixing, or testing does not authorize staging, committing, pushing,
   opening a change request, or merging. A request to commit authorizes the local
   commit only. A request to open a change request includes the branch push
   needed to open it, but not merging it.
 - Never rewrite shared history, force-push, merge, or delete branches without
   clear authorization. Follow the repository's required merge method.
+- A push, change request, or comment publishes its content, which may stay
+  cached after deletion. Authorization for one push, merge, or force operation
+  does not cover the next. A bare `@name` notifies that account; put roles,
+  placeholders, and package names in backticks.
 - Preserve unrelated work. Treat existing modifications and untracked files as
   belonging to the user unless the task proves otherwise.
 - Do not change hooks, commit linting, CI, branch protection, or repository

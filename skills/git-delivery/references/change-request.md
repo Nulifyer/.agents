@@ -33,8 +33,9 @@ Tested: `session-expiry.test.ts`
 ```
 
 Avoid generated file tours, duplicate bot summaries, empty template sections,
-and ceremony that makes a small change look like a design document. Mention the
-model or agent only when the repository asks for attribution.
+and ceremony that makes a small change look like a design document. Add the
+attribution line the host or repository requires, in the form it gives. Add no
+other mention of the model or agent.
 
 Open a draft when the user wants early feedback or the change is not ready to
 merge. Before requesting review, confirm the diff is coherent, the description

@@ -8,7 +8,8 @@ for secrets, local configuration, generated output, debug artifacts, and
 planning files that should stay out of history.
 
 Resolve the exact files or hunks owned by the requested change. Stage those
-paths or hunks, then inspect `git diff --cached` as the proposed commit. Do not
+paths or hunks; stage a partial file by applying a patch to the index with
+`git apply --cached`, not `git add -p`. Then inspect `git diff --cached` as the proposed commit. Do not
 use broad staging in a dirty worktree unless every included change was inspected
 and belongs to the same result.
 
@@ -42,6 +43,9 @@ Better: perf(cache): repeated lookups reuse parsed manifests
 
 Avoid vague subjects such as "updates," "changes," "cleanup," "work on," or
 "implement feature" unless that word names the precise result.
+
+Add the attribution trailer the host or repository requires, in the form it
+gives. Add no other mention of the model or agent.
 
 Add a body only when the subject and diff cannot preserve an important reason,
 root cause, rejected alternative, constraint, tradeoff, migration note, or
