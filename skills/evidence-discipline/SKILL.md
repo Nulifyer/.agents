@@ -27,4 +27,4 @@ A passing check supports only what it covered. Confirm that it exercised the rel
 
 ## Report the result
 
-Distinguish what changed, what was verified, and what remains unknown. Name the checks and their coverage when material. Mention unperformed checks only when the omission affects the reader's understanding. No fixed report format, confidence score, or evidence table is required.
+Distinguish what changed, what was verified, and what remains unknown. Name the checks and their coverage when material. Always say when a requested or planned step was skipped, and show the failing output for a failed check. State a verified result plainly. Mention other unperformed checks only when the omission affects the reader's understanding. No fixed report format, confidence score, or evidence table is required.
