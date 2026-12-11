@@ -41,6 +41,10 @@ formal compliance.
   instructions, limits, or safety requirements in notes.
 - Start safety text with the action or condition. Then state the specific
   consequence.
+- Make the final reply stand alone. Do not rely on the reader having seen
+  earlier progress updates.
+- When weighing options, state the recommendation and its reason. Omit options
+  you will not pursue.
 
 Clarity takes priority over conversational variety. When `unslop` also applies,
 keep its concrete language and human judgment, but do not add personality,
