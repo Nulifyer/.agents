@@ -1,6 +1,6 @@
 ---
 name: git-delivery
-description: Use when staging or committing repository changes, curating delivery history, or creating, updating, monitoring, or merging a pull or merge request. Do not use for ordinary edits, read-only Git inspection, or unrequested repository mutations.
+description: Use when staging, committing, or pushing repository changes, curating delivery history, or creating, updating, monitoring, or merging a pull or merge request. Do not use for ordinary edits, read-only Git inspection, or unrequested repository mutations.
 compatibility: Requires Git. Hosted pull or merge request actions require an available host client or API and authorization.
 ---
 
@@ -37,7 +37,8 @@ Read multiple references when the request spans those stages.
   commit only. A request to open a change request includes the branch push
   needed to open it, but not merging it.
 - Never rewrite shared history, force-push, merge, or delete branches without
-  clear authorization. Follow the repository's required merge method.
+  clear authorization, except removing your own merged branches as described
+  under "Finish the delivery". Follow the repository's required merge method.
 - A push, change request, or comment publishes its content, which may stay
   cached after deletion. Authorization for one push, merge, or force operation
   does not cover the next. A bare `@name` notifies that account; put roles,
@@ -77,3 +78,16 @@ evidence.
 After the requested stage, report the resulting commit, branch, change request,
 check state, or merge state that was actually observed. Keep unrequested later
 stages separate.
+
+## Finish the delivery
+
+- After a push that starts CI, release, or deploy runs, watch those runs to
+  completion with the host's waiting mechanism before calling the work done.
+  If a run fails, read its log and fix the cause within scope or report it.
+- Before handing back, list work that is still uncommitted, unpushed, or not
+  merged into its target branch, with branch and worktree names.
+- Push only the branches the delivery needs. Do not publish work, test, or
+  worker branches unasked.
+- After a branch you created is merged, remove its worktree and delete it
+  locally and on the remote, unless the user asked to keep it. Remove scratch
+  files you created outside the repository.
