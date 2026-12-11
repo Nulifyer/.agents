@@ -126,7 +126,7 @@ Generated text that people copy or share leads with the point and names the spec
 
 Verify in proportion to risk. Correctness comes from getting the model right; tests confirm the parts most likely to be wrong. For most changes, a few focused tests on the logic that decides outcomes and a rendered look at the affected states and widths are enough. Do not build large fixture sets, exhaustive interaction suites, or many screenshots unless a specific, named risk needs them. A test count is not evidence of quality.
 
-Inspect the rendered result with available, permitted tools and realistic content. Scale verification to the affected component and states, including representative consumers when shared components change. For a local visual adjustment, check the affected states in context. For new screens or changes to a flow or behavior, walk the relevant user story from entry through completion and recovery, asking the five questions at each step. Check that the affected UI makes its purpose, next action, and result clear. Check the following where relevant:
+Inspect the rendered result with available, permitted tools and realistic content. When the host limits rendered checks or preview tools, stay inside that limit and report which states you did not check. Scale verification to the affected component and states, including representative consumers when shared components change. For a local visual adjustment, check the affected states in context. For new screens or changes to a flow or behavior, walk the relevant user story from entry through completion and recovery, asking the five questions at each step. Check that the affected UI makes its purpose, next action, and result clear. Check the following where relevant:
 
 - Resize through narrow, intermediate, and wide layouts. Check larger text, keyboards, fixed elements, and open panels for lost content, collisions, and sudden layout jumps.
 - Preserve identifying text when truncating paths or titles. Check long-to-short updates, resizing in both directions, and expanded/collapsed variants. Confirm apparent screenshot clipping at native resolution.
@@ -145,5 +145,7 @@ Before delivering a new or changed screen, review your own work as the person wh
 
 
 For an audit or scored review, read [audit procedure](references/audit.md) first.
+
+After a larger change, such as a new screen, a redesigned flow, or a new theme, ask whether the person wants screenshots of the changed states. Send any screenshots at a resolution where the text is readable. Small adjustments need no offer.
 
 Claim only the checks actually performed. Screenshots establish visible findings, not keyboard operation, accessible semantics, or complete UX quality. If the UI cannot be rendered, say which states were not visually checked.
