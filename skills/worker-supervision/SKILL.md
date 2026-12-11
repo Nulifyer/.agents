@@ -12,7 +12,7 @@ delegation, scheduling, or approval authority.
 ## Establish current truth
 
 1. Identify worker, repository, terminal goal, scope, and authority. Discover
-   available harness capabilities; T3 is optional. Prefer native session tools;
+   available harness capabilities; an orchestration service is optional. Prefer native session tools;
    use an adapter only when its service exists. Without session access, use
    provided transcripts, commits, worktree, continuity, and artifacts; report
    visibility limits. Never inspect unrelated private history.
@@ -68,4 +68,4 @@ writes are authorized. Keep project facts in their owners, not a second diary.
 
 Harness owns session lifecycle and recurrence. Schedule only when requested and
 supported; otherwise report unscheduled review trigger. Never require installing
-T3 or another orchestration service to perform a review.
+an orchestration service to perform a review.
