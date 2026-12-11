@@ -7,6 +7,7 @@ evidence artifacts retain completed detail.
 | File | Owns | Must not become |
 | --- | --- | --- |
 | `AGENTS.md` | Stable rules, routing, and delivery policy | Progress or evidence history |
+| `CLAUDE.md` | An `@AGENTS.md` import for Claude Code | A second copy of the rules |
 | `.agents/README.md` | Read order and maintenance policy | Duplicate plan |
 | `.agents/PLAN.md` | Goal, success conditions, scope, boundaries, phases | Current task list |
 | `.agents/DECISIONS.md` | Choices future work must preserve | Task completion or discussion transcript |

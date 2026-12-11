@@ -3,7 +3,7 @@
 // biome-ignore-all lint/complexity/useLiteralKeys: Bracket access satisfies the repository's noPropertyAccessFromIndexSignature rule.
 
 import { existsSync } from "node:fs";
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 const FILES: Readonly<Record<string, string>> = {
@@ -208,6 +208,20 @@ async function main(): Promise<void> {
 	) {
 		process.stdout.write(
 			`NOTICE: add the following section to ${agentsPath} after reviewing existing rules:\n\n${AGENTS_SECTION}`,
+		);
+	}
+
+	// Claude Code reads CLAUDE.md, not AGENTS.md; an import keeps one shared file.
+	const claudePath = path.join(root, "CLAUDE.md");
+	if (!existsSync(claudePath)) {
+		await writeFile(claudePath, "@AGENTS.md\n", "utf8");
+		created.push("CLAUDE.md");
+	} else if (
+		(await realpath(claudePath)) !== (await realpath(agentsPath)) &&
+		!/^@AGENTS\.md\s*$/m.test(await readFile(claudePath, "utf8"))
+	) {
+		process.stdout.write(
+			`NOTICE: add a line containing @AGENTS.md to ${claudePath} so it shares the repository instructions.\n`,
 		);
 	}
 

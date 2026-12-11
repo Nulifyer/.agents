@@ -155,5 +155,17 @@ test("clean installed scripts reject scaffold state and preserve existing record
 	expect(run(installedBootstrap, root, []).code).toBe(0);
 	expect(readFileSync(join(root, ".agents/STATUS.md"), "utf8")).toBe(before);
 	expect(readFileSync(join(root, "AGENTS.md"), "utf8")).toContain("Keep user notes.");
+	expect(readFileSync(join(root, "CLAUDE.md"), "utf8")).toBe("@AGENTS.md\n");
 	expect(run(installedValidator, root).code).toBe(0);
+});
+
+test("bootstrap keeps an existing CLAUDE.md and asks for the AGENTS.md import", () => {
+	const root = workspace();
+	write(root, "CLAUDE.md", "# Own rules\n");
+	const result = run(bootstrap, root, []);
+	expect(result.code).toBe(0);
+	expect(readFileSync(join(root, "CLAUDE.md"), "utf8")).toBe("# Own rules\n");
+	expect(result.out).toContain("@AGENTS.md");
+	write(root, "CLAUDE.md", "# Own rules\n@AGENTS.md\n");
+	expect(run(bootstrap, root, []).out).not.toContain("NOTICE: add a line containing @AGENTS.md");
 });

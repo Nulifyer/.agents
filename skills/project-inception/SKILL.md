@@ -30,6 +30,7 @@ Reuse an existing project convention when it already owns the required state. Fo
 The script creates missing files without overwriting existing content. Fill the generated sections from repository evidence and confirmed user decisions:
 
 - root `AGENTS.md`: stable repository rules and a short pointer to the work state;
+- root `CLAUDE.md`: only the line `@AGENTS.md`, so Claude Code reads the same rules; when one already exists, add that import instead of copying rules;
 - `.agents/PLAN.md`: end goal, scope, boundaries, phases, and success conditions;
 - `.agents/DECISIONS.md`: binding decisions and unresolved choices;
 - `.agents/STATUS.md`: verified project state, one current batch or linked active tasks, integration blockers, and the coordinator's next action;
