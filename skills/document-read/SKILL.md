@@ -1,6 +1,6 @@
 ---
 name: document-read
-description: Use when extracting bounded text and artifacts from a local PDF, Office document, email, scan, audio, or video. Do not use for ordinary text, code, structured data files, HTML, or a standalone image.
+description: Use when extracting bounded text and artifacts from a local PDF, Office document, email, scan, audio, or video. Do not use for ordinary text, code, structured data files, HTML, a standalone image, or creating, editing, merging, or filling these files.
 compatibility: Requires Bun and a working Docker or Podman runtime with the document-read image prepared. Setup may need network access to pull the image. Extraction runs offline without host Python, Office, OCR or media packages. Linux amd64 with Docker is tested; Podman and other architectures require qualification.
 ---
 
@@ -20,7 +20,7 @@ The command returns JSON with a bounded `text` preview, an `outline`, complete `
 
 ## Use the cheapest sufficient stage
 
-1. Route the source first. Use the `youtube-transcript` skill for captions from a YouTube URL. This extractor accepts local files. Read text and Markdown normally. Use the `shape` skill's `data` domain for workbook structure and its `document` domain for an outline when available. Use the host's image-inspection capability for an ordinary standalone image.
+1. Route the source first. Use the `youtube-transcript` skill for captions from a YouTube URL. This extractor accepts local files. Read text and Markdown normally. If the host reads the file natively and it is short and text-based, read it directly. Use the `shape` skill's `data` domain for workbook structure and its `document` domain for an outline when available. Use the host's image-inspection capability for an ordinary standalone image.
 2. Run the extractor once with defaults. Documents use Xberg and system Tesseract inside the container. Audio and video use its baked Whisper model and media decoder. Video extraction transcribes the audio track.
 3. Work from the bounded preview and outline. If `textTruncated` is true, search or read narrow ranges from `markdownPath`; do not print the whole conversion into context.
 4. For PDFs with mixed text and figures, use `pictures` to connect page and bounding-box provenance to `imagePaths`. Inspect only images relevant to the question.
