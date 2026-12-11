@@ -139,3 +139,9 @@ skills/omarchy
 # Python bytecode caches
 __pycache__/
 *.py[cod]
+# karchy's agent skills: links into /usr/share/karchy (karchy-agent-skills)
+skills/karchy*
+# agents' own files in the shared skills folder: Claude Code's skill sync, Codex's built-in skills (karchy-agent-skills)
+skills/synced/
+skills/.trash/
+skills/.system/
