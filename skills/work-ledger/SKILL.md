@@ -7,7 +7,7 @@ description: Use when a substantial repository task needs independently resumabl
 
 Maintain one canonical record per substantial task, standalone or within an established project. Use an existing tracker or task record when it already serves this role. A ledger holds durable state, not a transcript. Do not create one merely because work uses tools or several agents.
 
-Create or update a ledger only when repository writes are within the user's request. For read-only work, provide the proposed state in the response instead. Reuse an existing project convention when one exists. Otherwise use `.agents/work/<task-slug>.md` from the repository root and tell the user whether it is committed or local-only.
+Update a ledger only when repository writes are within the user's request. Create a new one only when the user asked for durable records, the repository already keeps them, or the user accepts a one-line proposal. Otherwise, and for read-only work, provide the proposed state in the response instead. Reuse an existing project convention when one exists. Otherwise use `.agents/work/<task-slug>.md` from the repository root and tell the user whether it is committed or local-only.
 
 When resuming, use the ledger path supplied by the user or prior handoff. If no path is available, check the repository's convention and `.agents/work/` for an active match. Do not combine or choose silently when several ledgers could match the request. Read applicable project constraints and compare the task with the latest user steering before trusting its recorded state.
 

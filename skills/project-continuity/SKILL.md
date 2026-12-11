@@ -14,7 +14,7 @@ Reuse existing project conventions and trackers. Do not create records merely be
 
 Use project records for durable goals, boundaries, decisions, and overall progress. Add a task ledger when an independently resumable outcome needs its own scope, acceptance evidence, ownership, dependencies, or handoff state. A long-running standalone task may need one ledger without a full project bootstrap. A simple ongoing project may keep its only task in project status.
 
-Create or update records only within existing write authority. For read-only work, return a proposed checkpoint instead of creating files.
+Create or update records only within existing write authority. Create a new record file only when the user asked for durable records, the repository already keeps them, or the user accepts a one-line proposal. Otherwise, and for read-only work, return a proposed checkpoint instead of creating files.
 
 ## Establish and recover intent
 

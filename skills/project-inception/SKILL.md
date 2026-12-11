@@ -25,7 +25,7 @@ Turn an underspecified project into an agreed, durable working contract before i
 
 ## Create the durable project state
 
-Reuse an existing project convention when it already owns the required state. For the standard project record suite, resolve `scripts/bootstrap.ts` relative to this file, run it with Bun, and pass the absolute repository root through `--project-root`. Do not bootstrap a project suite solely for one standalone task.
+Reuse an existing project convention when it already owns the required state. For the standard project record suite, resolve `scripts/bootstrap.ts` relative to this file, run it with Bun, and pass the absolute repository root through `--project-root`. Run it only when the user asked for project records or accepts a one-line proposal to create them. Do not bootstrap a project suite solely for one standalone task.
 
 The script creates missing files without overwriting existing content. Fill the generated sections from repository evidence and confirmed user decisions:
 
