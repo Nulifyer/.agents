@@ -66,6 +66,25 @@ Verify current primary documentation before relying on host-specific behavior. T
 | [GitHub Copilot skills](https://docs.github.com/en/copilot/concepts/agents/about-agent-skills), [CLI plugins](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference), and [hooks](https://docs.github.com/en/copilot/reference/hooks-reference) | Repository and `~/.agents/skills` on documented local surfaces | Copilot-only skills may use `argument-hint`, `user-invocable`, `disable-model-invocation`, and Copilot `allowed-tools`. Plugins use a root `plugin.json`; hooks use `hooks.json` or `hooks/hooks.json`. Keep these extensions out of a portable skill. |
 | [OpenCode skills](https://opencode.ai/docs/skills) and [plugins](https://opencode.ai/docs/plugins) | Repository ancestors and `~/.agents/skills` | Configure skill allow, ask, or deny policy in `opencode.json`. Use a TypeScript or JavaScript OpenCode plugin only when lifecycle or host APIs are truly required; plugin APIs are a separate compatibility surface from Agent Skills. |
 
+### Codex presentation sidecar
+
+Every skill in this collection has `agents/openai.yaml`. Other harnesses ignore it. `tests/skill-metadata/openai-yaml.test.ts` checks the rules below.
+
+```yaml
+interface:
+  display_name: "Repo Map"
+  short_description: "Map an unfamiliar repository's entrypoints and tests"
+  default_prompt: "Use $repo-map to find this repository's entrypoints, tests, conventions, and owners."
+```
+
+- Quote every string value.
+- `display_name`: the skill's name as a person would write it, in title case with correct product spelling, such as `.NET` or `YouTube`.
+- `short_description`: 25–64 characters saying what the skill does. Leave out routing conditions and exclusions; those belong in `description`.
+- `default_prompt`: optional. One sentence that names the skill as `$skill-name`. That sigil is Codex syntax, so it is allowed here and nowhere in shared `SKILL.md` prose.
+- `icon_small`, `icon_large`, `brand_color`: add only when the skill ships the assets under `assets/`.
+- `policy.allow_implicit_invocation`: add only as `false`, for an explicit-only skill. It defaults to `true`.
+- `dependencies.tools`: add only for an MCP server the skill cannot work without.
+
 `disable-model-invocation: true` is not portable. For an explicit-only shared skill, state the boundary in the description and configure each host's supported policy. Do not claim enforcement when a host merely ignores an unknown field.
 
 Other harnesses may also discover `.agents/skills`, but they are outside this collection's default compatibility claim. When one becomes an explicit target, verify its current primary documentation and add only the necessary host layer; do not introduce a second portable layout.
