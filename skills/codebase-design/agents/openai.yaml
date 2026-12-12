@@ -1,0 +1,4 @@
+interface:
+  display_name: "Codebase Design"
+  short_description: "Decide module ownership, interfaces, and seams"
+  default_prompt: "Use $codebase-design to decide where this behavior belongs and what interface it needs."

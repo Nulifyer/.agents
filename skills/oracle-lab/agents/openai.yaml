@@ -1,0 +1,4 @@
+interface:
+  display_name: "Oracle Lab"
+  short_description: "Pin down undocumented behavior with experiments"
+  default_prompt: "Use $oracle-lab to establish this system's behavior with repeatable experiments."

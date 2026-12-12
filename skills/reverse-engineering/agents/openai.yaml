@@ -1,0 +1,4 @@
+interface:
+  display_name: "Reverse Engineering"
+  short_description: "Recover source and behavior from compiled artifacts"
+  default_prompt: "Use $reverse-engineering to analyze this artifact and reconstruct its behavior."

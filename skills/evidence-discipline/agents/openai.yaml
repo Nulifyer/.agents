@@ -1,0 +1,4 @@
+interface:
+  display_name: "Evidence Discipline"
+  short_description: "Ground findings and completion claims in evidence"
+  default_prompt: "Use $evidence-discipline to report what was verified and what remains unproven."

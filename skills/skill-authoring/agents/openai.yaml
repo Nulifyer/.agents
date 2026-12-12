@@ -1,0 +1,4 @@
+interface:
+  display_name: "Skill Authoring"
+  short_description: "Create, revise, and validate agent skills"
+  default_prompt: "Use $skill-authoring to create or revise this skill and validate it."

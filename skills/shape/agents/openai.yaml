@@ -2,5 +2,3 @@ interface:
   display_name: "Shape"
   short_description: "Map source, data, document, web, and binary shape"
   default_prompt: "Use $shape to inspect this target's value-free structure and route to the right internal adapter."
-policy:
-  allow_implicit_invocation: true

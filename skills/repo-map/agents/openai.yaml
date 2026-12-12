@@ -1,0 +1,4 @@
+interface:
+  display_name: "Repo Map"
+  short_description: "Map an unfamiliar repository's entrypoints and tests"
+  default_prompt: "Use $repo-map to find this repository's entrypoints, tests, conventions, and owners."

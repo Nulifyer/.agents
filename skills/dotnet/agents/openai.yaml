@@ -1,0 +1,4 @@
+interface:
+  display_name: ".NET"
+  short_description: "Design, build, and review C#/.NET code"
+  default_prompt: "Use $dotnet to design or review this C# change with clear ownership and configuration."

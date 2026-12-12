@@ -1,0 +1,4 @@
+interface:
+  display_name: "Clear Technical Writing"
+  short_description: "Make technical explanations easy to follow"
+  default_prompt: "Use $clear-technical-writing to rewrite this explanation so it reads clearly the first time."

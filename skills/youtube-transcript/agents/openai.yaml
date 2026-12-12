@@ -1,0 +1,4 @@
+interface:
+  display_name: "YouTube Transcript"
+  short_description: "Fetch, search, and summarize YouTube captions"
+  default_prompt: "Use $youtube-transcript to summarize this video's captions."

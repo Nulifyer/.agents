@@ -1,0 +1,4 @@
+interface:
+  display_name: "Project Inception"
+  short_description: "Agree on a new project's goals, scope, and design"
+  default_prompt: "Use $project-inception to agree on this project's goals, scope, architecture, and proof of completion."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Stale Code Cleanup"
+  short_description: "Retire superseded code and task-created clutter"
+  default_prompt: "Use $stale-code-cleanup to remove the superseded implementation and its leftover files."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Sqlgo"
+  short_description: "Run and export SQL queries with sqlgo"
+  default_prompt: "Use $sqlgo to run this query and export the results."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Frontend Design"
+  short_description: "Build and audit UI layouts, flows, and states"
+  default_prompt: "Use $frontend-design to build or review this UI's layout, flow, and interaction states."

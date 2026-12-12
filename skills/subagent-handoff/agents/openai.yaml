@@ -1,0 +1,4 @@
+interface:
+  display_name: "Subagent Handoff"
+  short_description: "Brief delegated tasks and integrate their results"
+  default_prompt: "Use $subagent-handoff to brief a subagent on this task and integrate its result."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Unslop"
+  short_description: "Write plain, concrete prose without AI tics"
+  default_prompt: "Use $unslop to revise this text into plain, concrete prose."

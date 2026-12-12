@@ -1,0 +1,4 @@
+interface:
+  display_name: "Worker Supervision"
+  short_description: "Review and steer another agent's ongoing work"
+  default_prompt: "Use $worker-supervision to review this agent's work in progress and follow up on feedback."

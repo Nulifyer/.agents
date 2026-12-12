@@ -1,0 +1,4 @@
+interface:
+  display_name: "Work Ledger"
+  short_description: "Track resumable task state and handoffs"
+  default_prompt: "Use $work-ledger to record or resume this task's ledger."
