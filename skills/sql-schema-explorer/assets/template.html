@@ -1,0 +1,644 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script>try{const t=localStorage.getItem('sql-schema-explorer-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch{}</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Database schema</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --chrome: light-dark(#e8e7e6,#1b1b1b);
+  --background: light-dark(#f2f2f2,#202020);
+  --foreground: light-dark(#3c3836,#ddc7a1);
+  --muted-foreground: light-dark(#665c54,#a89984);
+  --card: light-dark(#f9f9f8,#2a2827);
+  --secondary: light-dark(#e1dfdd,#3c3836);
+  --border: light-dark(#dcdad7,#45403d);
+  --input-border: light-dark(#8c7d6f,#746a62);
+  --primary: light-dark(#88580f,#d8a657);
+  --type: light-dark(#076678,#7daea3);
+  --green: light-dark(#67630c,#a9b665);
+  --accent-surface: color-mix(in srgb,var(--primary) 13%,transparent);
+  --selected: color-mix(in srgb,var(--primary) 13%,var(--card));
+  --match: color-mix(in srgb,var(--green) 12%,transparent);
+  --shadow: light-dark(0 10px 28px rgb(60 56 54 / .16),0 10px 28px rgb(0 0 0 / .5));
+  --radius: 8px;
+  --font-sans: "Segoe UI",Calibri,sans-serif;
+  --font-mono: Consolas,"Courier New",monospace;
+}
+:root[data-theme=light] { color-scheme: light }
+:root[data-theme=dark] { color-scheme: dark }
+* { box-sizing: border-box }
+html,body { height: 100% }
+body { margin: 0; display: grid; grid-template-rows: auto minmax(0,1fr); overflow: hidden; background: var(--background); color: var(--foreground); font: 13px/1.45 var(--font-sans) }
+button,input,select { font: inherit; color: inherit }
+button { cursor: pointer }
+button,a,input,select,summary,[tabindex] { outline-offset: 2px }
+:focus-visible { outline: 2px solid var(--primary) }
+p,h1,h2,h3 { margin: 0 }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+
+.app-header { position: sticky; top: 0; z-index: 10; display: grid; grid-template-columns: minmax(0,1fr) minmax(320px,560px) minmax(0,1fr); align-items: center; gap: 24px; height: 60px; padding: 0 20px; background: var(--chrome); border-bottom: 1px solid var(--border) }
+.heading { min-width: 0 }
+.app-header h1 { overflow: hidden; font-size: 16px; font-weight: 600; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap }
+.provenance { color: var(--muted-foreground); font-size: 12px }
+.header-tools { justify-self: end; display: flex; align-items: center; gap: 12px; min-width: 0 }
+.counts { color: var(--muted-foreground); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums }
+.theme-toggle { display: grid; place-items: center; flex: none; width: 34px; height: 34px; padding: 0; border: 1px solid transparent; border-radius: 4px; background: transparent; color: var(--foreground) }
+.theme-toggle:hover { border-color: var(--input-border); background: var(--background) }
+.theme-toggle svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+.theme-toggle .sun { display: none }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme=light]) .theme-toggle .sun { display: block }
+  :root:not([data-theme=light]) .theme-toggle .moon { display: none }
+}
+:root[data-theme=dark] .theme-toggle .sun { display: block }
+:root[data-theme=dark] .theme-toggle .moon { display: none }
+.search { position: relative }
+.search-box { position: relative; display: flex; align-items: center }
+.search-box svg { position: absolute; left: 11px; width: 16px; height: 16px; stroke: var(--muted-foreground); fill: none; stroke-width: 2; pointer-events: none }
+.search-box input { width: 100%; height: 36px; padding: 0 36px 0 34px; border: 1px solid var(--input-border); border-radius: 18px; background: var(--background) }
+.search-box input:focus { border-color: var(--primary); background: var(--card); outline: none; box-shadow: 0 0 0 3px var(--accent-surface) }
+.search-box input::placeholder { color: var(--muted-foreground) }
+.search-box input::-webkit-search-cancel-button { display: none }
+.search-box kbd { position: absolute; right: 10px; padding: 0 6px; border: 1px solid var(--border); border-radius: 4px; color: var(--muted-foreground); font: 12px var(--font-mono); pointer-events: none }
+.search-box input:focus ~ kbd,.search-box input:not(:placeholder-shown) ~ kbd { display: none }
+.results-panel { position: absolute; top: calc(100% + 6px); left: 0; right: 0; max-height: min(480px,calc(100vh - 90px)); overflow: auto; padding: 6px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow) }
+.results-panel[hidden] { display: none }
+.results-head { padding: 8px 8px 4px; color: var(--muted-foreground); font-size: 12px; font-weight: 600 }
+.option { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 0 12px; padding: 6px 8px; border-radius: 4px; cursor: pointer }
+.option[aria-selected=true] { background: var(--accent-surface) }
+.option[aria-selected=true] .meta,.option[aria-selected=true] .note { color: var(--foreground) }
+.option .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.option .type,.option .meta { color: var(--muted-foreground); font-size: 12px; white-space: nowrap }
+.option .note { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted-foreground); font-size: 12px }
+.option.column .name { font-family: var(--font-mono) }
+.option.column .type { font-family: var(--font-mono); color: var(--type) }
+.option mark { background: none; color: var(--primary); font-weight: 600 }
+.results-foot,.results-empty { padding: 8px; color: var(--muted-foreground); font-size: 12px }
+.results-foot { border-top: 1px solid var(--border); margin-top: 6px }
+
+.shell { display: grid; grid-template-columns: 264px minmax(0,1fr); min-height: 0 }
+.sidebar { overflow: auto; padding: 10px 8px 16px; background: var(--chrome); border-right: 1px solid var(--border); overscroll-behavior: contain }
+.content { overflow: auto; padding: 16px 24px 32px; overscroll-behavior: contain }
+.content-inner { max-width: 1240px; margin: 0 auto; display: grid; grid-template-columns: minmax(0,1fr); gap: 12px }
+
+.map,.sheet { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius) }
+.map { padding: 12px 16px }
+.map[hidden] { display: none }
+.map-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap }
+.map-head h2 { font-size: 13px; font-weight: 600 }
+.map-head p { color: var(--muted-foreground); font-size: 12px }
+.map-scroll { margin-top: 8px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: var(--input-border) transparent }
+.map-scroll.more-right { mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); padding-bottom: 6px }
+.map-scroll.more-left { mask-image: linear-gradient(to left, #000 calc(100% - 48px), transparent); padding-bottom: 6px }
+.map-scroll.more-left.more-right { mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent) }
+.map svg { display: block; margin: 0 auto; overflow: visible }
+.map svg path { stroke: var(--muted-foreground); stroke-width: 1.4; fill: none }
+.map svg .poly { stroke-dasharray: 4 3 }
+.map svg .col { fill: var(--muted-foreground); font: 12px var(--font-mono); text-anchor: middle }
+.map svg .node rect { fill: var(--secondary); stroke: var(--border) }
+.map svg .node text { fill: var(--foreground); font: 12px var(--font-sans); text-anchor: middle; dominant-baseline: central }
+.map svg .node { cursor: pointer }
+.map svg .node:hover rect { stroke: var(--primary) }
+.map svg .node.selected rect { fill: var(--accent-surface); stroke: var(--primary); stroke-width: 2 }
+.map svg .node:focus { outline: none }
+.map svg .node:focus-visible rect { stroke: var(--primary); stroke-width: 3 }
+.map-paths { display: none; gap: 8px; margin-top: 10px }
+.map-path { display: flex; flex-wrap: wrap; align-items: center; gap: 6px }
+.map-path button { min-height: 32px; border: 1px solid var(--border); border-radius: 4px; padding: 4px 9px; background: var(--secondary) }
+.map-path button.selected { background: var(--accent-surface); border-color: var(--primary); color: var(--primary) }
+.map-path span { color: var(--muted-foreground) }
+.mobile-picker { display: none }
+
+.group + .group { margin-top: 4px }
+.group summary { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 4px; list-style: none; cursor: pointer; color: var(--muted-foreground); font-size: 12px; font-weight: 600 }
+.group summary::-webkit-details-marker { display: none }
+.group summary::before { content: ""; width: 6px; height: 6px; margin: 0 2px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform .12s }
+.group[open] summary::before { transform: rotate(45deg) }
+.group summary:hover { background: var(--card) }
+.count { flex: none; margin-left: auto; color: var(--muted-foreground); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap }
+.table-button { display: flex; width: 100%; align-items: center; gap: 8px; min-height: 28px; padding: 3px 8px 3px 24px; border: 0; border-radius: 4px; background: transparent; text-align: left }
+.table-button .name { min-width: 0; overflow: hidden; overflow-wrap: normal; word-break: normal }
+.table-button:hover { background: var(--card) }
+.table-button[aria-current=true] { background: var(--selected); color: var(--primary); font-weight: 600; box-shadow: inset 3px 0 var(--primary) }
+.table-button[aria-current=true] .count { font-weight: 400; color: inherit }
+
+.sheet { min-width: 0; padding: 16px 20px 20px; scroll-margin-top: 16px }
+.sheet h2 { font-size: 20px; line-height: 1.2; font-weight: 600; overflow-wrap: anywhere }
+.sheet h2:focus { outline: none }
+.tag { display: inline-block; margin-left: 6px; padding: 0 5px; border: 1px solid var(--border); border-radius: 3px; color: var(--muted-foreground); font: 400 12px/18px var(--font-sans); vertical-align: middle; white-space: nowrap }
+.meta { margin-top: 4px; color: var(--muted-foreground); font-size: 12px }
+.description { margin: 10px 0 14px; max-width: 85ch }
+.sheet table { margin-top: 14px }
+.description + table { margin-top: 0 }
+table { width: 100%; table-layout: fixed; border-collapse: collapse; overflow-wrap: anywhere }
+th { position: sticky; top: -16px; z-index: 1; padding: 7px 8px; border-bottom: 1px solid var(--border); background: var(--card); color: var(--muted-foreground); font-size: 12px; font-weight: 600; text-align: left }
+td { padding: 6px 8px; border-bottom: 1px solid var(--secondary); vertical-align: top }
+th:first-child { width: 28% }
+th:nth-child(2) { width: 20% }
+td:first-child { font-family: var(--font-mono) }
+td:nth-child(2) { font-family: var(--font-mono); font-size: 12px; color: var(--type) }
+.null { margin-left: 6px; color: var(--muted-foreground); white-space: nowrap }
+tr.match td { background: var(--match) }
+tr.group-start td { border-top: 1px solid var(--border) }
+th .order-toggle { float: right; min-height: 22px; padding: 1px 7px; border: 1px solid var(--border); border-radius: 4px; background: transparent; color: var(--muted-foreground); font: 400 12px var(--font-sans) }
+th .order-toggle:hover { border-color: var(--input-border); color: var(--foreground) }
+th .order-toggle[aria-pressed=true] { border-color: var(--primary); background: var(--accent-surface); color: var(--primary) }
+.pk { margin-left: 6px; padding: 0 5px; border-radius: 3px; background: var(--accent-surface); color: var(--primary); font: 600 12px var(--font-sans) }
+.ref { padding: 0; border: 0; background: transparent; color: var(--primary); text-decoration: underline; text-underline-offset: 2px; text-align: left }
+.ref,.ref-text,.when { font-family: var(--font-mono); font-size: 12px }
+.when { color: var(--muted-foreground) }
+.note { display: block }
+.relations { display: grid; grid-template-columns: max-content minmax(0,1fr); gap: 8px 16px; align-items: baseline; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border) }
+.relations h3 { font-size: 12px; font-weight: 600; color: var(--muted-foreground) }
+.relation-buttons { display: flex; gap: 6px; flex-wrap: wrap }
+.relation-buttons button { min-height: 28px; padding: 3px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--card) }
+.relation-buttons button:hover { background: var(--accent-surface); border-color: var(--primary) }
+
+@media (max-width: 900px) {
+  .map-scroll { display: none }
+  .map-paths { display: grid }
+}
+@media (max-width: 640px) {
+  html,body { height: auto }
+  body { display: block; overflow: visible }
+  .app-header { grid-template-columns: minmax(0,1fr) auto; grid-template-areas: "title tools" "search search"; gap: 8px 12px; height: auto; padding: 10px 12px }
+  .heading { grid-area: title }
+  .header-tools { grid-area: tools }
+  .search { grid-area: search }
+  .theme-toggle { width: 40px; height: 40px }
+  .search-box kbd { display: none }
+  .shell { display: block }
+  .sidebar { display: none }
+  .content { overflow: visible; padding: 12px }
+  .mobile-picker { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 10px }
+  .mobile-picker select { width: 100%; min-height: 44px; padding: 8px; border: 1px solid var(--input-border); border-radius: 6px; background: var(--card) }
+  .sheet { order: -1; padding: 12px }
+  th:first-child { width: 34% }
+  th:nth-child(2) { width: 26% }
+  .mobile-picker { order: -2 }
+  .provenance { order: -3 }
+  .map-path button { min-height: 40px }
+  .relations { grid-template-columns: 1fr }
+}
+@media (prefers-reduced-motion: reduce) {
+  .group summary::before { transition: none }
+}
+@media print {
+  :root,:root[data-theme] { color-scheme: light }
+  .order-toggle { display: none }
+  html,body { height: auto }
+  body { display: block; overflow: visible }
+  .app-header,.map,.sidebar,.mobile-picker,.relations { display: none }
+  .shell { display: block }
+  .content { overflow: visible; padding: 0 }
+  .sheet { border: 0 }
+}
+</style>
+</head>
+<body>
+<header class="app-header">
+  <div class="heading">
+    <h1 id="page-title">Database schema</h1>
+  </div>
+  <div class="search" role="search">
+    <label class="sr-only" for="search">Search tables and columns</label>
+    <div class="search-box">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="search" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="results" autocomplete="off" spellcheck="false" placeholder="Search tables and columns">
+      <kbd aria-hidden="true">/</kbd>
+    </div>
+    <div class="results-panel" id="results-panel" hidden>
+      <div id="results" role="listbox" aria-label="Tables and columns"></div>
+      <p class="results-foot" id="results-foot" hidden></p>
+    </div>
+    <p class="sr-only" id="search-status" role="status" aria-live="polite"></p>
+  </div>
+  <div class="header-tools">
+    <p class="counts" id="counts"></p>
+    <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch theme" title="Switch theme">
+      <svg class="moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg>
+      <svg class="sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+    </button>
+  </div>
+</header>
+<div class="shell">
+  <nav class="sidebar" id="tables" aria-label="Database tables"></nav>
+  <div class="content" id="content">
+    <div class="content-inner">
+      <p class="provenance" id="provenance"></p>
+      <div class="mobile-picker"><label for="table-picker">Table</label><select id="table-picker"></select></div>
+      <section class="map" id="map" aria-labelledby="map-title" hidden>
+        <div class="map-head"><h2 id="map-title">Main joins</h2><p id="map-note">Arrows point at the referenced table.</p></div>
+        <div class="map-scroll"><svg id="map-svg" role="group" aria-label="Main joins"></svg></div>
+        <div class="map-paths" id="map-paths"></div>
+      </section>
+      <main class="sheet" id="sheet" aria-labelledby="table-title"></main>
+    </div>
+  </div>
+</div>
+<noscript><p>Enable JavaScript to browse the tables, columns, and relationships.</p></noscript>
+<script type="application/json" id="schema-data">__DATA__</script>
+<script>
+const data=JSON.parse(document.getElementById('schema-data').textContent);
+const byName=new Map(data.tables.map(table=>[table.name,table]));
+const areas=data.areas.map(area=>({...area,rows:area.tables.map(name=>byName.get(name)).filter(Boolean)}));
+const schema=areas.flatMap(area=>area.rows);
+const openGroups=new Set(areas.filter(area=>area.auto!=='temporary').map(area=>area.name));
+const search=document.querySelector('#search');
+const panel=document.querySelector('#results-panel');
+const listbox=document.querySelector('#results');
+const foot=document.querySelector('#results-foot');
+const status=document.querySelector('#search-status');
+const nav=document.querySelector('#tables');
+const picker=document.querySelector('#table-picker');
+const content=document.querySelector('#content');
+const sheet=document.querySelector('#sheet');
+const escapeHTML=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const plain=value=>String(value||'').replace(/`/g,'');
+const breakable=name=>escapeHTML(name).replace(/[_-]/g,'$&<wbr>');
+const refPattern=/\b([A-Za-z_][A-Za-z_0-9]*)\.([A-Za-z_][A-Za-z_0-9]*)\b/g;
+const TABLE_LIMIT=6,COLUMN_LIMIT=12;
+const typeHeader=data.generated&&data.generated.dialect==='file'?'Type':'SQL type';
+const outgoing=new Map(),incoming=new Map();
+for(const ref of data.refs){
+  const [table,column]=ref.from,key=table+'\u0000'+column;
+  (outgoing.get(key)||outgoing.set(key,[]).get(key)).push(ref);
+  for(const [target] of ref.to)if(target!==table&&byName.has(target))(incoming.get(target)||incoming.set(target,new Set()).get(target)).add(table);
+}
+const referencesOf=name=>[...new Set(data.refs.filter(ref=>ref.from[0]===name).flatMap(ref=>ref.to.map(target=>target[0])).filter(target=>target!==name&&byName.has(target)))].sort();
+const isPK=(table,column)=>table.pk.includes(column[0]);
+const listJoin=(items,word)=>items.length<3?items.join(' '+word+' '):items.slice(0,-1).join(', ')+', '+word+' '+items[items.length-1];
+/*composite-logic*/function withText(pairs,esc){const parts=(pairs||[]).map(([from,to])=>from.toLowerCase()===to.toLowerCase()?esc(from):esc(from)+' = '+esc(to));return !parts.length?'':'with '+(parts.length<3?parts.join(' and '):parts.slice(0,-1).join(', ')+', and '+parts[parts.length-1])}/*end-composite-logic*/
+const companions=new Map();
+for(const ref of data.refs)for(const [from] of ref.with||[]){const key=ref.from[0]+'\u0000'+from;(companions.get(key)||companions.set(key,[]).get(key)).push(ref.from[1])}
+
+document.title=data.title;
+document.querySelector('#page-title').textContent=data.title;
+document.querySelector('#counts').textContent=data.counts.tables+' tables, '+data.counts.columns+' columns';
+(()=>{
+  const g=data.generated,element=document.querySelector('#provenance');
+  if(!g){element.hidden=true;return}
+  const date=new Date(g.at),pad=n=>String(n).padStart(2,'0');
+  const when=isNaN(date)?g.at:date.getFullYear()+'-'+pad(date.getMonth()+1)+'-'+pad(date.getDate())+' '+pad(date.getHours())+':'+pad(date.getMinutes());
+  const full=g.dialect==='file'?g.database+' from a schema file, recorded '+when+' by '+g.user:g.database+(g.server?' on '+g.server:'')+', extracted '+when+' by '+g.user;
+  const host=g.server?g.server.split('.')[0]:'';
+  element.textContent=g.dialect==='file'?g.database+', '+when+', '+g.user:g.database+(host?' on '+host:'')+', '+when+', '+g.user;
+  element.title=full;
+})();
+
+/*theme-logic*/function nextTheme(current,system){const next=(current||system)==='dark'?'light':'dark';return next===system?null:next}/*end-theme-logic*/
+(()=>{
+  const root=document.documentElement,toggle=document.querySelector('#theme-toggle'),dark=matchMedia('(prefers-color-scheme: dark)'),KEY='sql-schema-explorer-theme';
+  const system=()=>dark.matches?'dark':'light';
+  const label=()=>{const text='Switch to '+((root.dataset.theme||system())==='dark'?'light':'dark')+' theme';toggle.setAttribute('aria-label',text);toggle.title=text};
+  toggle.addEventListener('click',()=>{
+    const next=nextTheme(root.dataset.theme,system());
+    if(next){root.dataset.theme=next;try{localStorage.setItem(KEY,next)}catch{}}
+    else{delete root.dataset.theme;try{localStorage.removeItem(KEY)}catch{}}
+    label();
+  });
+  dark.addEventListener('change',()=>{if(!root.dataset.theme)label()});
+  label();
+})();
+
+function readHash() {
+  let value='';
+  try { value=decodeURIComponent(location.hash.slice(1)); } catch {}
+  if(byName.has(value))return {table:value,column:null};
+  const at=value.lastIndexOf('.'),table=value.slice(0,at),column=value.slice(at+1);
+  return at>0&&byName.has(table)?{table,column:byName.get(table).columns.some(c=>c[0]===column)?column:null}:null;
+}
+const initial=readHash();
+let selected=initial?initial.table:(schema[0]&&schema[0].name);
+let focusColumn=initial?initial.column:null;
+
+function renderNav() {
+  const active=nav.contains(document.activeElement)?document.activeElement:null;
+  const focusKey=active?(active.dataset.table?'[data-table="'+CSS.escape(active.dataset.table)+'"]':active.closest('details')?'details[data-group="'+CSS.escape(active.closest('details').dataset.group)+'"] > summary':null):null;
+  nav.innerHTML=areas.map(({name,rows})=>{
+    const open=openGroups.has(name)||rows.some(table=>table.name===selected);
+    return '<details class="group" data-group="'+escapeHTML(name)+'"'+(open?' open':'')+'><summary>'+escapeHTML(name)+'<span class="count">'+rows.length+'</span></summary>'+rows.map(table=>'<button class="table-button" data-table="'+escapeHTML(table.name)+'" title="'+escapeHTML(table.name)+'" aria-current="'+(table.name===selected)+'"><span class="name">'+breakable(table.name)+'</span><span class="count">'+table.columns.length+'</span></button>').join('')+'</details>';
+  }).join('');
+  if(focusKey){const target=nav.querySelector(focusKey);if(target)target.focus({preventScroll:true})}
+  picker.innerHTML=areas.map(({name,rows})=>'<optgroup label="'+escapeHTML(name)+'">'+rows.map(table=>'<option value="'+escapeHTML(table.name)+'">'+escapeHTML(table.name)+' ('+table.columns.length+' columns)</option>').join('')+'</optgroup>').join('');
+  picker.value=selected;
+}
+function relationButtons(names) {
+  return '<div class="relation-buttons">'+names.map(name=>'<button data-table="'+escapeHTML(name)+'">'+escapeHTML(name)+'</button>').join('')+'</div>';
+}
+function noteCell(table,column) {
+  const shown=[];
+  const parts=(outgoing.get(table.name+'\u0000'+column[0])||[]).map(ref=>{
+    const targets=ref.to.map(([target,targetColumn])=>{
+      const text=target+'.'+targetColumn;shown.push(text);
+      const link=byName.has(target)&&target!==table.name?'<button class="ref" data-table="'+escapeHTML(target)+'" data-column="'+escapeHTML(targetColumn)+'">'+escapeHTML(text)+'</button>':'<span class="ref-text">'+escapeHTML(text)+'</span>';
+      const value=ref.when&&ref.when[text];
+      return link+(value!=null?' <span class="when">when '+escapeHTML(ref.by||'type')+' = \''+escapeHTML(value)+'\'</span>':'');
+    });
+    return listJoin(targets,ref.poly?'or':'and')+(ref.with&&ref.with.length?' <span class="with">'+withText(ref.with,escapeHTML)+'</span>':'')+(ref.kind==='inferred'?'<span class="tag" title="Inferred from the column name">inferred</span>':'');
+  });
+  const partOf=companions.get(table.name+'\u0000'+column[0]);
+  if(partOf)parts.push('<span class="with">part of the '+listJoin([...new Set(partOf)].map(escapeHTML),'and')+' join</span>');
+  let note=plain(column[3]);
+  if(shown.length){
+    // Strip only leading reference text ("Files.Id, selected published version"); a reference inside a sentence stays.
+    let changed=true;
+    while(changed){
+      changed=false;
+      for(const text of shown){
+        const trimmed=note.replace(/^[\s,;:]+/,'');
+        if(trimmed.toLowerCase().startsWith(text.toLowerCase())&&!/^[\w]/.test(trimmed.slice(text.length))){note=trimmed.slice(text.length).replace(/^(?:[\s,;:]|or\b|and\b)+/,'');changed=true}
+      }
+    }
+    note=note.trim();
+  }
+  let noteHTML=escapeHTML(note).replace(refPattern,(full,name)=>byName.has(name)&&name!==table.name?'<button class="ref" data-table="'+escapeHTML(name)+'">'+full+'</button>':full);
+  if(parts.length&&noteHTML)noteHTML='<span class="note">'+noteHTML+'</span>';
+  return parts.join('<br>')+noteHTML;
+}
+// Column order: key, joined, other, audit (database order within each group); "Database order" shows catalog order.
+const AUDIT_COLUMN=/^(?:(?:created|updated|modified|changed|deleted|inserted|retired?|last_?(?:modified|updated|changed))_?(?:by|on|at|date|time|dt|user|user_?id)?|date_?(?:created|modified|updated|changed)|checked_?out(?:_?by)?|row_?version|timestamp|rowguid)$/i;
+const ORDER_KEY='sql-schema-explorer-column-order';
+let databaseOrder=(()=>{try{return localStorage.getItem(ORDER_KEY)==='database'}catch{return false}})();
+function columnRole(table,column) {
+  if(isPK(table,column))return 0;
+  if(AUDIT_COLUMN.test(column[0]))return 3;
+  const key=table.name+'\u0000'+column[0];
+  return (outgoing.get(key)||[]).length||companions.has(key)?1:2;
+}
+function renderSheet() {
+  const table=byName.get(selected);
+  if(!table){sheet.innerHTML='<h2 id="table-title" tabindex="-1">No tables</h2><p class="meta">This schema has no tables to show.</p>';return}
+  const keys=table.pk;
+  const outgoingTables=referencesOf(table.name);
+  const incomingTables=[...(incoming.get(table.name)||[])].sort();
+  const ordered=table.columns.map((column,index)=>({column,index,role:databaseOrder?0:columnRole(table,column)})).sort((a,b)=>a.role-b.role||a.index-b.index);
+  const rows=ordered.map(({column,role},position)=>{
+    const classes=[column[0]===focusColumn?'match':'',position&&role!==ordered[position-1].role?'group-start':''].filter(Boolean).join(' ');
+    return '<tr'+(classes?' class="'+classes+'"':'')+' data-column="'+escapeHTML(column[0])+'"><td>'+escapeHTML(column[0])+(isPK(table,column)?'<span class="pk">PK</span>':'')+'</td><td>'+escapeHTML(column[1])+(column[2]?'<span class="null">null</span>':'')+'</td><td>'+noteCell(table,column)+'</td></tr>';
+  }).join('');
+  const orderToggle='<button type="button" class="order-toggle" aria-pressed="'+databaseOrder+'" title="Show columns in the order the database defines them">Database order</button>';
+  const relations=(outgoingTables.length?'<h3>References</h3>'+relationButtons(outgoingTables):'')+(incomingTables.length?'<h3>Referenced by</h3>'+relationButtons(incomingTables):'');
+  const tags=(table.kind==='view'?'<span class="tag">view</span>':'')+(table.temporary?'<span class="tag">temporary</span>':'');
+  const keyText=table.kind==='view'?'':keys.length?' Primary key: '+escapeHTML(keys.join(', '))+'.':' No primary key.';
+  sheet.innerHTML='<h2 id="table-title" tabindex="-1">'+escapeHTML(table.name)+tags+'</h2><p class="meta">'+table.columns.length+' columns in the '+escapeHTML(table.area)+' area.'+keyText+'</p>'+(table.description?'<p class="description">'+escapeHTML(plain(table.description))+'</p>':'')+'<table><thead><tr><th scope="col">Column'+orderToggle+'</th><th scope="col">'+typeHeader+'</th><th scope="col">Reference or note</th></tr></thead><tbody>'+rows+'</tbody></table>'+(relations?'<div class="relations">'+relations+'</div>':'');
+  document.querySelectorAll('.map [data-table]').forEach(node=>node.classList.toggle('selected',node.dataset.table===selected));
+}
+function renderMap() {
+  const map=data.map,section=document.querySelector('#map');
+  if(!map||!map.nodes.length){section.hidden=true;return}
+  section.hidden=false;
+  const [width,height]=map.viewBox,svg=document.querySelector('#map-svg');
+  svg.setAttribute('viewBox','0 0 '+width+' '+height);
+  svg.setAttribute('width',width);
+  svg.setAttribute('height',height);
+  svg.innerHTML='<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L8 4L0 8" style="fill:var(--muted-foreground);stroke:none"/></marker></defs>'
+    +'<g marker-end="url(#arrow)">'+map.edges.map(edge=>'<path'+(edge.poly?' class="poly"':'')+' d="'+escapeHTML(edge.d)+'"/>').join('')+'</g>'
+    +map.edges.filter(edge=>!edge.hideLabel).map(edge=>'<text class="col" x="'+edge.lx+'" y="'+edge.ly+'">'+escapeHTML(edge.label)+'</text>').join('')
+    +map.nodes.map(node=>'<g class="node" data-table="'+escapeHTML(node.table)+'" tabindex="0" role="button" aria-label="'+escapeHTML(node.table)+'"><rect x="'+node.x+'" y="'+node.y+'" width="'+node.w+'" height="32" rx="5"/><text x="'+(node.x+node.w/2)+'" y="'+(node.y+16)+'">'+escapeHTML(node.table)+'</text></g>').join('');
+  if(map.edges.some(edge=>edge.poly))document.querySelector('#map-note').textContent='Arrows point at the referenced table. Dashed lines join through a type column.';
+  const arrow=(a,b)=>{
+    const forward=map.edges.some(edge=>edge.from===a&&edge.to===b),back=map.edges.some(edge=>edge.from===b&&edge.to===a);
+    return '<span aria-hidden="true">'+(forward&&back?'↔':forward?'→':back?'←':'and')+'</span><span class="sr-only">'+(forward&&back?'references and is referenced by':forward?'references':back?'is referenced by':'and')+'</span>';
+  };
+  document.querySelector('#map-paths').innerHTML=map.paths.map(path=>'<div class="map-path">'+path.map((name,index)=>(index?arrow(path[index-1],name):'')+'<button data-table="'+escapeHTML(name)+'">'+escapeHTML(name)+'</button>').join('')+'</div>').join('');
+  svg.querySelectorAll('.node').forEach(node=>node.addEventListener('keydown',event=>{
+    if(event.key==='Enter'||event.key===' '){event.preventDefault();selectTable(node.dataset.table)}
+  }));
+  const scroller=svg.parentElement,edges=()=>{scroller.classList.toggle('more-left',scroller.scrollLeft>1);scroller.classList.toggle('more-right',scroller.scrollLeft+scroller.clientWidth<scroller.scrollWidth-1)};
+  scroller.addEventListener('scroll',edges,{passive:true});
+  addEventListener('resize',edges);
+  edges();
+}
+function selectTable(name,{column=null,updateHash=true,focusTitle=false}={}) {
+  if(!byName.has(name))return;
+  const changed=name!==selected;
+  selected=name;
+  focusColumn=column;
+  openGroups.add(byName.get(name).area);
+  if(updateHash)history.replaceState(null,'','#'+encodeURIComponent(column?name+'.'+column:name));
+  renderNav();
+  renderSheet();
+  const current=nav.querySelector('[aria-current=true]');
+  if(current){const box=current.getBoundingClientRect(),view=nav.getBoundingClientRect();if(box.top<view.top||box.bottom>view.bottom)current.scrollIntoView({block:'center'})}
+  const row=column&&sheet.querySelector('tr.match');
+  if(row)row.scrollIntoView({block:'center'});
+  else if(changed&&sheet.getBoundingClientRect().top<content.getBoundingClientRect().top)sheet.scrollIntoView({block:'start'});
+  if(focusTitle)document.querySelector('#table-title').focus({preventScroll:true});
+}
+
+let results=[],active=-1;
+// fzf matching: FuzzyMatchV2 scoring, smart case, and extended search syntax ('exact ^prefix suffix$ !not a | b).
+const fzf=(()=>{
+  const SCORE_MATCH=16,GAP_START=-3,GAP_EXT=-1,BONUS_BOUNDARY=8,BONUS_NONWORD=8,BONUS_CAMEL=7,BONUS_CONSECUTIVE=4,FIRST_MULTIPLIER=2,BONUS_WHITE=10,BONUS_DELIMITER=9,NONE=-1e9;
+  const WHITE=0,NONWORD=1,DELIMITER=2,LOWER=3,UPPER=4,NUMBER=6;
+  const classOf=char=>char>='a'&&char<='z'?LOWER:char>='A'&&char<='Z'?UPPER:char>='0'&&char<='9'?NUMBER:/\s/.test(char)?WHITE:'/,:;|'.includes(char)?DELIMITER:NONWORD;
+  const bonusFor=(prev,cls)=>{
+    if(cls>NONWORD){if(prev===WHITE)return BONUS_WHITE;if(prev===DELIMITER)return BONUS_DELIMITER;if(prev===NONWORD)return BONUS_BOUNDARY}
+    if(prev===LOWER&&cls===UPPER||prev!==NUMBER&&cls===NUMBER)return BONUS_CAMEL;
+    if(cls===NONWORD||cls===DELIMITER)return BONUS_NONWORD;
+    if(cls===WHITE)return BONUS_WHITE;
+    return 0;
+  };
+  const bonuses=text=>{let prev=WHITE;return [...text].map(char=>{const cls=classOf(char),bonus=bonusFor(prev,cls);prev=cls;return bonus})};
+  function fuzzy(text,pattern,fold) {
+    const T=fold?text.toLowerCase():text,P=fold?pattern.toLowerCase():pattern,n=T.length,m=P.length;
+    let k=0;for(let j=0;j<n&&k<m;j++)if(T[j]===P[k])k++;
+    if(k<m)return null;
+    const B=bonuses(text),H=[],C=[];
+    for(let i=0;i<m;i++){
+      const h=new Array(n).fill(NONE),c=new Array(n).fill(0);
+      let inGap=false;
+      for(let j=0;j<n;j++){
+        const left=j?h[j-1]:NONE;
+        const s2=left>NONE?left+(inGap?GAP_EXT:GAP_START):NONE;
+        if(T[j]===P[i]&&i===0){h[j]=SCORE_MATCH+B[j]*FIRST_MULTIPLIER;c[j]=1;inGap=false;continue}
+        let s1=NONE,consecutive=0;
+        if(T[j]===P[i]&&j&&H[i-1][j-1]>NONE){
+          let bonus=B[j];
+          consecutive=C[i-1][j-1]+1;
+          if(consecutive>1){const first=B[j-consecutive+1];if(bonus>=BONUS_BOUNDARY&&bonus>first)consecutive=1;else bonus=Math.max(bonus,BONUS_CONSECUTIVE,first)}
+          s1=H[i-1][j-1]+SCORE_MATCH;
+          if(s1+bonus<s2){s1+=B[j];consecutive=0}else s1+=bonus;
+        }
+        if(s1===NONE&&s2===NONE)continue;
+        inGap=s1<s2;
+        h[j]=Math.max(s1,s2,0);
+        c[j]=inGap?0:consecutive;
+      }
+      H.push(h);C.push(c);
+    }
+    let best=-1,score=NONE;
+    for(let j=0;j<n;j++)if(H[m-1][j]>score){score=H[m-1][j];best=j}
+    const positions=[];
+    let i=m-1,j=best,preferMatch=true;
+    while(j>=0){
+      const row=i,s=H[i][j],s1=i&&j?H[i-1][j-1]:NONE,s2=j?H[i][j-1]:NONE;
+      if(T[j]===P[i]&&s>s1&&(s>s2||s===s2&&preferMatch)){positions.push(j);if(i===0)break;i--}
+      preferMatch=C[row][j]>1||row+1<m&&j+1<n&&C[row+1][j+1]>0;
+      j--;
+    }
+    return {score,positions:positions.reverse()};
+  }
+  function contiguous(text,start,length) {
+    const B=bonuses(text);
+    let score=0,first=0;
+    for(let k=0;k<length;k++){
+      let bonus=B[start+k];
+      if(k===0)first=bonus;else{if(bonus>=BONUS_BOUNDARY&&bonus>first)first=bonus;bonus=Math.max(bonus,first,BONUS_CONSECUTIVE)}
+      score+=SCORE_MATCH+(k===0?bonus*FIRST_MULTIPLIER:bonus);
+    }
+    return {score,positions:Array.from({length},(_,k)=>start+k)};
+  }
+  function exact(text,term,fold) {
+    const T=fold?text.toLowerCase():text,P=fold?term.text.toLowerCase():term.text;
+    if(term.type==='prefix')return T.startsWith(P)?contiguous(text,0,P.length):null;
+    if(term.type==='suffix')return T.endsWith(P)?contiguous(text,T.length-P.length,P.length):null;
+    if(term.type==='equal')return T===P?contiguous(text,0,P.length):null;
+    let found=null;
+    for(let at=T.indexOf(P);at>=0;at=T.indexOf(P,at+1)){const result=contiguous(text,at,P.length);if(!found||result.score>found.score)found=result}
+    return found;
+  }
+  function parse(query) {
+    const groups=[];let or=false;
+    for(const raw of query.trim().split(/\s+/).filter(Boolean)){
+      if(raw==='|'){or=groups.length>0;continue}
+      let text=raw,type='fuzzy',inverse=false;
+      if(text.startsWith('!')){inverse=true;type='exact';text=text.slice(1)}
+      if(text.length>1&&text.endsWith('$')){type='suffix';text=text.slice(0,-1)}
+      if(text.startsWith("'")){if(type!=='suffix')type='exact';text=text.slice(1)}
+      else if(text.startsWith('^')){type=type==='suffix'?'equal':'prefix';text=text.slice(1)}
+      if(!text)continue;
+      const term={text,type,inverse,fold:!/[A-Z]/.test(text)};
+      if(or)groups[groups.length-1].push(term);else groups.push([term]);
+      or=false;
+    }
+    return groups;
+  }
+  function match(text,groups) {
+    let score=0;const positions=new Set();
+    for(const group of groups){
+      let best=null;
+      for(const term of group){
+        const result=term.type==='fuzzy'?fuzzy(text,term.text,term.fold):exact(text,term,term.fold);
+        if(term.inverse){if(!result){best=best||{score:0,positions:[]}}continue}
+        if(result&&(!best||result.score>best.score))best=result;
+      }
+      if(!best)return null;
+      score+=best.score;best.positions.forEach(position=>positions.add(position));
+    }
+    return {score,positions};
+  }
+  return {parse,match};
+})();
+function highlight(text,positions) {
+  return [...text].map((char,index)=>positions.has(index)?'<mark>'+escapeHTML(char)+'</mark>':escapeHTML(char)).join('').replace(/<\/mark><mark>/g,'');
+}
+function findResults(groups) {
+  const rank=(a,b)=>b.score-a.score||a.text.length-b.text.length||a.order-b.order;
+  const tables=[],columns=[];
+  schema.forEach((table,order)=>{
+    const hit=fzf.match(table.name,groups);
+    if(hit)tables.push({table,text:table.name,order,...hit});
+    table.columns.forEach((column,index)=>{
+      const text=table.name+'.'+column[0];
+      const found=fzf.match(text,groups);
+      if(found)columns.push({table,column,text,order:order*1000+index,...found});
+    });
+  });
+  return {tables:tables.sort(rank),columns:columns.sort(rank)};
+}
+function renderResults() {
+  const groups=fzf.parse(search.value);
+  if(!groups.length){closeResults();status.textContent='';return}
+  const {tables,columns}=findResults(groups);
+  results=[...tables.slice(0,TABLE_LIMIT).map(({table})=>({kind:'table',table:table.name})),...columns.slice(0,COLUMN_LIMIT).map(({table,column})=>({kind:'column',table:table.name,column:column[0]}))];
+  let html='',index=0;
+  const option=(cls,inner)=>'<div class="option '+cls+'" role="option" id="opt-'+index+'" data-index="'+(index++)+'" aria-selected="false">'+inner+'</div>';
+  if(tables.length){
+    html+='<div role="group" aria-labelledby="results-tables"><div class="results-head" id="results-tables">Tables</div>';
+    html+=tables.slice(0,TABLE_LIMIT).map(({table,positions})=>option('table','<span class="name">'+highlight(table.name,positions)+'</span><span class="meta">'+escapeHTML(table.area)+', '+table.columns.length+' columns</span>')).join('');
+    html+='</div>';
+  }
+  if(columns.length){
+    html+='<div role="group" aria-labelledby="results-columns"><div class="results-head" id="results-columns">Columns</div>';
+    html+=columns.slice(0,COLUMN_LIMIT).map(({column,text,positions})=>option('column','<span class="name">'+highlight(text,positions)+'</span><span class="type">'+escapeHTML(column[1])+'</span>'+(column[3]?'<span class="note">'+escapeHTML(plain(column[3]))+'</span>':''))).join('');
+    html+='</div>';
+  }
+  listbox.innerHTML=html||'<div class="results-empty">No tables or columns match “'+escapeHTML(search.value.trim())+'”.</div>';
+  const hiddenTables=Math.max(0,tables.length-TABLE_LIMIT),hiddenColumns=Math.max(0,columns.length-COLUMN_LIMIT);
+  foot.hidden=!(hiddenTables||hiddenColumns);
+  foot.textContent=[hiddenTables&&hiddenTables+' more tables',hiddenColumns&&hiddenColumns+' more columns'].filter(Boolean).join(' and ')+'. Keep typing to narrow.';
+  status.textContent=results.length?tables.length+' tables and '+columns.length+' columns match.':'No matches.';
+  panel.hidden=false;
+  search.setAttribute('aria-expanded','true');
+  setActive(results.length?0:-1);
+}
+function setActive(index) {
+  active=index;
+  listbox.querySelectorAll('.option').forEach(option=>option.setAttribute('aria-selected',String(Number(option.dataset.index)===index)));
+  const current=listbox.querySelector('#opt-'+index);
+  if(current){search.setAttribute('aria-activedescendant',current.id);current.scrollIntoView({block:'nearest'})}
+  else search.removeAttribute('aria-activedescendant');
+}
+function closeResults() {
+  panel.hidden=true;
+  search.setAttribute('aria-expanded','false');
+  search.removeAttribute('aria-activedescendant');
+  active=-1;
+}
+function choose(index) {
+  const result=results[index];
+  if(!result)return;
+  search.value='';
+  closeResults();
+  selectTable(result.table,{column:result.kind==='column'?result.column:null});
+}
+search.addEventListener('input',renderResults);
+search.addEventListener('focus',()=>{if(search.value.trim())renderResults()});
+search.addEventListener('keydown',event=>{
+  const open=!panel.hidden;
+  if(event.key==='ArrowDown'||event.key==='ArrowUp'){
+    event.preventDefault();
+    if(!open){renderResults();return}
+    if(!results.length)return;
+    setActive((active+(event.key==='ArrowDown'?1:-1)+results.length)%results.length);
+  } else if(event.key==='Enter'){
+    if(open&&active>=0){event.preventDefault();choose(active)}
+  } else if(event.key==='Escape'){
+    event.preventDefault();
+    if(open)closeResults();else search.value='';
+  } else if(event.key==='Tab')closeResults();
+});
+listbox.addEventListener('mousedown',event=>{if(event.target.closest('.option'))event.preventDefault()});
+listbox.addEventListener('mousemove',event=>{const option=event.target.closest('.option');if(option&&Number(option.dataset.index)!==active)setActive(Number(option.dataset.index))});
+listbox.addEventListener('click',event=>{const option=event.target.closest('.option');if(option)choose(Number(option.dataset.index))});
+document.addEventListener('pointerdown',event=>{if(!event.target.closest('.search'))closeResults()});
+
+document.addEventListener('click',event=>{
+  if(event.target.closest('.order-toggle')){
+    databaseOrder=!databaseOrder;
+    try{localStorage.setItem(ORDER_KEY,databaseOrder?'database':'grouped')}catch{}
+    renderSheet();
+    sheet.querySelector('.order-toggle').focus();
+    return;
+  }
+  const summary=event.target.closest('.group summary');
+  if(summary){const group=summary.parentElement.dataset.group;summary.parentElement.open?openGroups.delete(group):openGroups.add(group);return}
+  const target=event.target.closest('[data-table]');
+  if(target)selectTable(target.dataset.table,{column:target.dataset.column||null,focusTitle:sheet.contains(target)});
+});
+document.addEventListener('keydown',event=>{
+  if(event.key==='/'&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)){event.preventDefault();search.focus();search.select()}
+});
+picker.addEventListener('change',()=>selectTable(picker.value));
+window.addEventListener('hashchange',()=>{const target=readHash();if(target)selectTable(target.table,{column:target.column,updateHash:false})});
+renderMap();
+if(selected)selectTable(selected,{column:focusColumn,updateHash:false});else renderSheet();
+</script>
+</body>
+</html>

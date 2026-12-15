@@ -24,6 +24,7 @@ Codex, GitHub Copilot, and OpenCode. Each skill lives in `skills/<name>/`, with 
 | [reverse-engineering](skills/reverse-engineering/SKILL.md) | Analyze artifacts, recover source, and reconstruct behavior using decompilation and compatibility evidence. |
 | [shape](skills/shape/SKILL.md) | Map value-free structure and implementation ownership in code, data, documents, APIs, web pages, and binaries. |
 | [skill-authoring](skills/skill-authoring/SKILL.md) | Create, revise, and validate agent skills. |
+| [sql-schema-explorer](skills/sql-schema-explorer/SKILL.md) | Build a self-contained HTML explorer of a SQL Server, PostgreSQL, MySQL, MariaDB, or SQLite schema. |
 | [sqlgo](skills/sqlgo/SKILL.md) | Run and export SQL queries with sqlgo. |
 | [stale-code-cleanup](skills/stale-code-cleanup/SKILL.md) | Remove superseded implementations and task-created disk usage. |
 | [subagent-handoff](skills/subagent-handoff/SKILL.md) | Define delegated tasks and integrate agent results. |

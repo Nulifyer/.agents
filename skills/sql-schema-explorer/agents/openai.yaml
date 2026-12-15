@@ -1,0 +1,4 @@
+interface:
+  display_name: "SQL Schema Explorer"
+  short_description: "Build a browsable HTML map of a SQL database schema"
+  default_prompt: "Use $sql-schema-explorer to build an HTML explorer of this database's schema."
