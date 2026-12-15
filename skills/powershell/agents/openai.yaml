@@ -1,0 +1,3 @@
+interface:
+  display_name: "PowerShell"
+  short_description: "Write PowerShell commands that parse and report failures"

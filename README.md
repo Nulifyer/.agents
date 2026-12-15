@@ -18,6 +18,7 @@ Codex, GitHub Copilot, and OpenCode. Each skill lives in `skills/<name>/`, with 
 | [git-delivery](skills/git-delivery/SKILL.md) | Prepare commits and manage pull requests. |
 | [guget](skills/guget/SKILL.md) | Inspect, add, upgrade, remove, and restore .NET NuGet package references with guget. |
 | [oracle-lab](skills/oracle-lab/SKILL.md) | Establish undocumented behavior through repeatable experiments. |
+| [powershell](skills/powershell/SKILL.md) | Write PowerShell commands that parse and report failures. |
 | [project-continuity](skills/project-continuity/SKILL.md) | Maintain project records and resume long-running work. |
 | [project-inception](skills/project-inception/SKILL.md) | Agree on a new project's goals, scope, architecture, and completion criteria. |
 | [repo-map](skills/repo-map/SKILL.md) | Find entrypoints, owners, tests, and conventions in an unfamiliar repository. |
