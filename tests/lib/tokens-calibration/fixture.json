@@ -1,0 +1,287 @@
+{
+	"model": "claude-opus-5-5",
+	"samples": [
+		{
+			"kind": "accented-latin",
+			"id": "man /usr/share/man/de/man8/mount.8.gz [138611+1614]",
+			"tokens": 831,
+			"text": "     als Argument der Option -o verwendet.\n\n     Der Exit-Status-Wert des  Hilfsprogramms  wird  als  der  Exit-Status  von\n     mount(8)  zurückgegeben.  Der  Wert  126 wird gesetzt, falls das Einhänge‐\n     hilfsprogramm zwar gefunden wurde, aber execl() fehlgeschlagen ist.\n\nUMGEBUNGSVARIABLEN\n     LIBMOUNT_FORCE_MOUNT2={always|never|auto}\n         erzwingt die Verwendung des klassischen mount(2)-Systemaufrufs (erfor‐\n         dert  Unterstützung  für  die  neue  Dateideskriptor-basierte  Einhän‐\n         ge-API).  Vorgabe ist auto; in diesem Fall versucht Libmount clever zu\n         sein und das klassische mount(2) nur für  wohlbekannte  Problemfällezu\n         verwenden.  Falls  die  neue  Einhänge-API  nicht  verfügbar ist, kann\n         Libmount dennoch  das  traditionelle  mount(2)  verwenden,  auch  wenn\n         LIBMOUNT_FORCE_MOUNT2 auf never gesetzt ist.\n\n     LIBMOUNT_FSTAB=<Pfad>\n         setzt  den  standardmäßigen  Ort der fstab-Datei außer Kraft (wird für\n         Suid ignoriert).\n\n     LIBMOUNT_DEBUG=all\n         aktiviert die Fehlersuch-Ausgabe von Libmount.\n\n     LIBBLKID_DEBUG=all\n         aktiviert die Fehlersuch-Ausgabe von Libblkid.\n\n     LOOPDEV_DEBUG=all\n         aktiviert die Fehlersuch-Ausgabe für die Einrichtung von Loop-Geräten.\n\nDATEIEN\n     Siehe  auch  den  Abschnitt  »Die  Dateien   /etc/fstab,   /etc/mtab   und\n     /proc/mounts« oben.\n\n     /etc/fstab\n         Dateisystemtabelle\n\n     /run/mount\n         Privates Laufzeitverzeichnis von Libmount\n\n     /etc/mtab\n         Tabelle der eingehängten Dateisysteme oder Symlink auf /proc/mounts\n\n     /etc/mtab~"
+		},
+		{
+			"kind": "arabic",
+			"id": "man /usr/share/man/ar/man8/mount.8.gz [107783+80]",
+			"tokens": 46,
+			"text": "     فحص  الملفات  على  أنظمة ملفات NFS المشار إليها بواصفات الملفات (أي عائلات\n"
+		},
+		{
+			"kind": "binary-peek",
+			"id": "libboost_python314.a --symbols [22616+376]",
+			"tokens": 217,
+			"text": "_ZThn8_N5boost10wrapexceptINS_17bad_function_callEED0Ev\n_ZThn24_N5boost10wrapexceptINS_17bad_function_callEED0Ev\n_ZNK5boost10wrapexceptINS_17bad_function_callEE5cloneEv\n_ZN5boost6python23throw_error_already_setEv\n_ZTVN5boost6python17error_already_setE\n_ZTIN5boost6python17error_already_setE\n_ZN5boost6python6detail17exception_handlerC2ERKNS_10function_nIbJRKS2_RKNS3_IvJEEEEEE"
+		},
+		{
+			"kind": "chinese",
+			"id": "man /usr/share/man/zh_CN/man1/slabtop.1.gz [615+1658]",
+			"tokens": 897,
+			"text": "              B = 字节\n              Ki = KiB (kibibyte)\n              Mi = MiB (mebibyte)\n              Gi = GiB (gibibyte)\n              Ti = TiB (tebibyte)\n              Pi = PiB (pebibyte)\n\n     如果不使用此标志，则 slab 大小的单位将是 KiB。\n\n     -V, --version\n            显示版本信息并退出。\n\n     -h, --help\n            显示用法信息并退出。\n\n排序标准\n     以下是用来对各个 slab 缓存进行排序的有效的排序标准，从而确定要显示的 \"最值\n     得注意的\" 缓存。默认排序标准是按对象数量 (\"o\") 排序。\n\n     当 slabtop 正在运行时，也可以通过按下对应的字母来更改排序标准。\n     字母   描述                       表头\n     a      活动对象的数量             活动\n     b      每个 slab 包含的对象数量   对象/SLAB\n     c      缓存大小                   缓存大小\n     l      slab 的数量                SLABS\n     v      活动 slab 的数量           不适用\n     n      名称                       名称\n     o      对象数量                   对象\n     p      每个 slab 包含的页数       不适用\n     s      对象大小                   对象大小\n     u      缓存使用率                 使用\n\n命令\n     slabtop     在使用过程中接受来自用户键盘的命令。支持以下命令。如果命令是字\n     母，大小写都可以接受。\n\n     所有有效的排序字母也能被接受，以更改排序例程的行为。请参阅 排序标准 一节。\n\n     <空格>\n            刷新屏幕。\n\n     Q      退出程序。\n\n文件\n     /proc/slabinfo\n            slab 信息\n\n参见\n     free(1), ps(1), top(1), vmstat(8)\n\n备注\n     目前，slabtop   需要   2.4   或更高版本的内核（具体来说，1.1  或更高版本的\n     /proc/slabinfo）。将来应该会支持内核 2.2。\n\n     slabtop 的统计信息头部跟踪的是正在使用的  slab  的字节数，而不是测量物理内\n     存。/proc/meminfo 文件中的 \"Slab\" 字段跟踪有关已用的 slab 物理内存的信息。\n\n     缓存大小  列并不准确，它是特定 slab 使用的内存上限。当使用 slub 的系统（最\n     常见的情况）处于高内存压力下时，会出现 slab 顺序回退，这意味着 \"每个  slab\n     的页数\" 不是恒定的并且可能会减少。\n\n报告错误\n\nprocps-ng                          2023-12-26                        SLABTOP(1)"
+		},
+		{
+			"kind": "code-c",
+			"id": "/usr/include/stdlib.h [14521+269]",
+			"tokens": 131,
+			"text": "\t\t\t    char **__restrict __endptr,\n\t\t\t    locale_t __loc)\n     __THROW __nonnull ((1, 3));\n# endif\n\n# if __HAVE_FLOAT64\nextern _Float64 strtof64_l (const char *__restrict __nptr,\n\t\t\t    char **__restrict __endptr,\n\t\t\t    locale_t __loc)\n     __THROW __nonnull ((1, 3));"
+		},
+		{
+			"kind": "code-cpp",
+			"id": "/usr/include/c++/16/bits/shared_ptr_base.h [545+302]",
+			"tokens": 116,
+			"text": "// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the\n// GNU General Public License for more details.\n\n// Under Section 7 of GPL version 3, you are granted additional\n// permissions described in the GCC Runtime Library Exception, version\n// 3.1, as published by the Free Software Foundation."
+		},
+		{
+			"kind": "code-csharp",
+			"id": "generated csharp 1",
+			"tokens": 453,
+			"text": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Threading.Tasks;\n\nnamespace Example.Billing;\n\n/// <summary>\n/// or produce User the slots the.\n/// </summary>\npublic sealed class CustomerRepository0(ILogger<CustomerRepository0> logger, IDbContextFactory<AppDbContext> factory) : ICustomerRepository0\n{\n    private const int MaxRetries = 6;\n    private readonly Dictionary<string, decimal> _cache = new(StringComparer.Ordinal);\n\n    public async Task<IReadOnlyList<LineItem>> GetAsync(Guid id, CancellationToken ct = default)\n    {\n        await using var db = await factory.CreateDbContextAsync(ct);\n        var items = await db.Invoices.Where(x => x.OwnerId == id && x.Total > 145m).OrderBy(x => x.CreatedAt).ToListAsync(ct);\n        logger.LogInformation(\"Loaded {Count} items for {Id}\", items.Count, id);\n        if (items.Count == 0) throw new InvalidOperationException($\"No decoding for {id}\");\n        return items.Select(x => x.ToDto()).ToList();\n    }\n\n    public bool TryGet(string key, out decimal value) => _cache.TryGetValue(key, out value);\n}\n"
+		},
+		{
+			"kind": "code-css",
+			"id": "/usr/share/doc/ffmpeg/style.min.css [1108+250]",
+			"tokens": 138,
+			"text": " */body{background-color:#313131;color:#e6e6e6;text-align:justify}body, h1, h2, h3, h4, h5, h6{font-family:\"Lucida Grande\",\"Lucida Sans Unicode\",\"Lucida Sans\",\"Helvetica Neue\",Helvetica,Verdana,Tahoma,sans-serif}a{color:#4cae4c}a strong{color:#e6e6e6"
+		},
+		{
+			"kind": "code-go",
+			"id": "/usr/lib/go/src/net/http/server.go [50796+252]",
+			"tokens": 125,
+			"text": "\t\tif f = textproto.TrimString(f); f != \"\" {\n\t\t\tfn(f)\n\t\t}\n\t}\n}\n\n// writeStatusLine writes an HTTP/1.x Status-Line (RFC 7230 Section 3.1.2)\n// to bw. is11 is whether the HTTP request is HTTP/1.1. false means HTTP/1.0.\n// code is the response status code."
+		},
+		{
+			"kind": "code-html",
+			"id": "/usr/share/doc/Linux-PAM/adg-interface-by-app-expected.html [52803+305]",
+			"tokens": 133,
+			"text": "          </p></dd></dl></div></div><div class=\"section\"><div class=\"titlepage\"><div><div><h4 class=\"title\"><a name=\"adg-pam_open_session-return_values\"></a>3.1.11.2. RETURN VALUES</h4></div></div></div><div class=\"variablelist\"><dl class=\"variablelist\"><dt><span class=\"term\">PAM_ABORT</span></dt><dd><p>"
+		},
+		{
+			"kind": "code-java",
+			"id": "/usr/share/doc/source-highlight/SimpleClass.java [51+1600]",
+			"tokens": 678,
+			"text": " * use of source-highlight to produce javadoc\n * embeddable code:\n *\n * <!-- Generated by Source-highlight -->\n * <pre><tt> \n * <i><font color=\"#9A1900\">/* </font></i>\n * <i><font color=\"#9A1900\">   this is an example of code to be included</font></i>\n * <i><font color=\"#9A1900\">   in the javadoc documentation of SimpleClass</font></i>\n * <i><font color=\"#9A1900\">&#42;/</font></i>\n * <b><font color=\"#000080\">import</font></b> simpleclass<font color=\"#990000\">.*;</font>\n *\n * <i><font color=\"#9A1900\">// code snippet</font></i>\n * SimpleClass s <font color=\"#990000\">=</font> <b><font color=\"#0000FF\">new</font></b> <b><font color=\"#000000\">SimpleClass</font></b><font color=\"#990000\">(</font><font color=\"#993399\">150</font><font color=\"#990000\">);</font>\n * <b><font color=\"#0000FF\">if</font></b> <font color=\"#990000\">(</font>s <font color=\"#990000\">==</font> <b><font color=\"#0000FF\">null</font></b> <font color=\"#990000\">&amp;&amp;</font> <b><font color=\"#0000FF\">true</font></b><font color=\"#990000\">)</font> <font color=\"#FF0000\">{</font>\n *     <b><font color=\"#0000FF\">throw</font></b> <b><font color=\"#0000FF\">new</font></b> <b><font color=\"#000000\">SimpleClassException</font></b><font color=\"#990000\">(</font><font color=\"#FF0000\">\"failed to create\"</font><font color=\"#990000\">);</font>\n * <font color=\"#FF0000\">}</font>\n * System<font color=\"#990000\">.</font>out<font color=\"#990000\">.</font><b><font color=\"#000000\">println</font></b><font color=\"#990000\">(</font><font color=\"#FF0000\">\"this is a simple class\"</font> <font color=\"#990000\">+</font> s<font color=\"#990000\">);</font>"
+		},
+		{
+			"kind": "code-js",
+			"id": "/usr/lib/zig/docs/main.js [11497+261]",
+			"tokens": 98,
+			"text": "      domSectNav.classList.remove(\"hidden\");\n    }\n\n    function renderNotFound() {\n        domStatus.textContent = \"Declaration not found.\";\n        domStatus.classList.remove(\"hidden\");\n    }\n\n    function navLinkFqn(full_name) {\n      return '#' + full_name;"
+		},
+		{
+			"kind": "code-python",
+			"id": "/usr/lib/python3.14/subprocess.py [3013+261]",
+			"tokens": 154,
+			"text": "                         CREATE_DEFAULT_ERROR_MODE, CREATE_BREAKAWAY_FROM_JOB)\n\n    __all__.extend([\"CREATE_NEW_CONSOLE\", \"CREATE_NEW_PROCESS_GROUP\",\n                    \"STD_INPUT_HANDLE\", \"STD_OUTPUT_HANDLE\",\n                    \"STD_ERROR_HANDLE\", \"SW_HIDE\","
+		},
+		{
+			"kind": "code-rust",
+			"id": "/usr/share/git/libgit-rs/src/config.rs [1016+255]",
+			"tokens": 96,
+			"text": "            let pstr = file.to_str().expect(\"Invalid UTF-8\");\n            let rs = CString::new(pstr).expect(\"Couldn't convert to CString\");\n            unsafe {\n                libgit_configset_add_file(self.0, rs.as_ptr());\n            }\n        }\n    }"
+		},
+		{
+			"kind": "code-shell",
+			"id": "/usr/bin/gettext.sh [2563+306]",
+			"tokens": 101,
+			"text": "There is NO WARRANTY, to the extent permitted by law.\"\n      }\n      if test $# = 1; then\n        case \"$1\" in\n          --help | --hel | --he | --h )\n            func_usage; exit 0 ;;\n          --version | --versio | --versi | --vers | --ver | --ve | --v )"
+		},
+		{
+			"kind": "code-sql",
+			"id": "generated sql 2",
+			"tokens": 928,
+			"text": "CREATE TABLE IF NOT EXISTS published_orders0 (\n    id          BIGSERIAL PRIMARY KEY,\n    owner_id    BIGINT NOT NULL REFERENCES owners(id) ON DELETE CASCADE,\n    status      VARCHAR(36) NOT NULL DEFAULT 'open',\n    amount      NUMERIC(12, 2) CHECK (amount >= 0),\n    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()\n);\nCREATE INDEX idx_published_orders0_owner ON published_orders0 (owner_id, created_at DESC);\n\n-- do rest Keep only stays kind for unless are\nSELECT o.id, o.status, SUM(o.amount) AS total, COUNT(*) FILTER (WHERE o.status = 'done') AS done\nFROM published_orders0 o JOIN owners w ON w.id = o.owner_id\nWHERE o.created_at >= DATE '2026-03-01' AND w.region IN ('eu', 'us')\nGROUP BY o.id, o.status\nHAVING SUM(o.amount) > 4763\nORDER BY total DESC LIMIT 50;\n\nINSERT INTO published_orders0 (owner_id, status, amount) VALUES (196, 'new', 649.73), (543, 'open', 289.65);\n\nCREATE TABLE IF NOT EXISTS every_users1 (\n    id          BIGSERIAL PRIMARY KEY,\n    owner_id    BIGINT NOT NULL REFERENCES owners(id) ON DELETE CASCADE,\n    status      VARCHAR(40) NOT NULL DEFAULT 'new',\n    amount      NUMERIC(12, 2) CHECK (amount >= 0),\n    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()\n);\nCREATE INDEX idx_every_users1_owner ON every_users1 (owner_id, created_at DESC);\n\n-- alignment client unavoidable adds architecture technical location lets\nSELECT o.id, o.status, SUM(o.amount) AS total, COUNT(*) FILTER (WHERE o.status = 'done') AS done\nFROM every_users1 o JOIN owners w ON w.id = o.owner_id\nWHERE o.created_at >= DATE '2026-07-01' AND w.region IN ('eu', 'us')\nGROUP BY o.id, o.status\nHAVING SUM(o.amount) > 8980\nORDER BY total DESC LIMIT 50;\n\nINSERT INTO every_users1 (owner_id, status, amount) VALUES (548, 'new', 461.99), (421, 'open', 816.44);\n"
+		},
+		{
+			"kind": "code-symbol-search",
+			"id": "outline argparse.py -p [651+312]",
+			"tokens": 143,
+			"text": "  fn format_help(self) :230-256\n fn _add_item(self,func,args) :258-259\n fn start_section(self,heading) :265-269\n fn end_section(self) :271-273\n fn add_text(self,text) :275-277\n fn add_usage(self,usage,actions,groups,prefix) :279-282\n fn add_argument(self,action) :284-299\n fn add_arguments(self,actions) :301-303"
+		},
+		{
+			"kind": "code-ts",
+			"id": "setup.ts [105+1570]",
+			"tokens": 656,
+			"text": "// Every skill folder with scripts/check-setup.ts. Symlinked skills and skills/synced belong to other tools.\nconst skillsRoot = join(import.meta.dir, \"skills\");\nconst skills = readdirSync(skillsRoot, { withFileTypes: true })\n\t.filter((entry) => entry.isDirectory() && entry.name !== \"synced\" && existsSync(join(skillsRoot, entry.name, \"scripts\", \"check-setup.ts\")))\n\t.map((entry) => entry.name)\n\t.sort();\n\nasync function run(cmd: string[], cwd: string): Promise<number> {\n\tconst child = Bun.spawn(cmd, { cwd, stdin: \"inherit\", stdout: \"inherit\", stderr: \"inherit\" });\n\treturn child.exited;\n}\n\nasync function main(): Promise<void> {\n\tconst args = process.argv.slice(2);\n\tif (args.includes(\"--help\") || args.includes(\"-h\")) {\n\t\tconsole.log(\n\t\t\t`Usage: bun setup.ts [--check] [${skills.join(\"|\")} ...]\\nInstalls the locked packages once at the repository root, then runs each skill's scripts/check-setup.ts. --check verifies without installing.`,\n\t\t);\n\t\treturn;\n\t}\n\tconst requested = args.filter((arg) => arg !== \"--check\");\n\tfor (const name of requested) {\n\t\tif (!skills.includes(name)) throw new Error(`Unknown skill or option: ${name}`);\n\t}\n\tconst selected = requested.length ? [...new Set(requested)] : skills;\n\tif (!args.includes(\"--check\")) {\n\t\tconst code = await run([process.execPath, \"install\", \"--frozen-lockfile\", \"--ignore-scripts\"], import.meta.dir);\n\t\tif (code !== 0) {\n\t\t\tprocess.exitCode = code;\n\t\t\treturn;\n\t\t}\n\t}\n\tfor (const name of selected) {\n\t\tconst code = await run([process.execPath, \"--no-install\", \"scripts/check-setup.ts\"], join(skillsRoot, name));"
+		},
+		{
+			"kind": "code-zig",
+			"id": "/usr/lib/zig/std/array_list.zig [53269+253]",
+			"tokens": 89,
+			"text": "        /// Never invalidates element pointers.\n        /// Asserts that the list can hold the additional items.\n        pub fn appendUnalignedSliceAssumeCapacity(self: *Self, items: []align(1) const T) void {\n            const old_len = self.items.len;"
+		},
+		{
+			"kind": "csv",
+			"id": "generated ledger 15",
+			"tokens": 568,
+			"text": "date,account,payee,amount,balance,category,memo\n2026-12-19,ACC-3129,stale frequent,-45.34,4954.66,one,\"workers larger 8\"\n2026-12-11,ACC-1937,in each,-330.32,4624.34,the,\"uniform the 77\"\n2026-09-11,ACC-3282,that instead,-1.47,4622.87,or,\"then block 94\"\n2026-02-27,ACC-9729,After repeated,-73.84,4549.03,commands,\"engine licensing 66\"\n2026-08-07,ACC-8131,Keep successful,-97.82,4451.21,remains,\"field the 63\"\n2026-10-06,ACC-1885,status rows,-296.75,4154.46,caches,\n2026-01-14,ACC-5572,not path,194.92,4349.38,Use,\n2026-12-23,ACC-2598,region abandoned,63.27,4412.65,sentence,\n2026-11-26,ACC-2283,the of,-589.43,3823.22,In,\"TESTING worker 24\"\n2026-11-15,ACC-1038,package The,-133.31,3689.91,frequent,\"concurrency idle 42\"\n2026-12-11,ACC-4658,OS same,262.75,3952.66,Exact,\n2026-01-23,ACC-5150,declarations evacuate,255.47,4208.13,or,\n2026-03-04,ACC-3641,the rows,-370.50,3837.63,must,\"pair for 82\"\n2026-04-25,ACC-3496,with include,168.65,4006.28,record,\n2026-04-18,ACC-1105,exceptions product,-511.48,3494.80,HTTP,\"to an 25\""
+		},
+		{
+			"kind": "cyrillic",
+			"id": "man /usr/share/man/ru/man8/faillog.8.gz [1362+1633]",
+			"tokens": 554,
+			"text": "         Write access to /var/log/faillog is required for this option.\n\n     -m, --maximum MAX\n         Set the maximum number of login failures after the account is disabled\n         to MAX.\n\n         Selecting a MAX value of 0 has the effect of not placing  a  limit  on\n         the number of failed logins.\n\n         The  maximum  failure  count  should always be 0 for root to prevent a\n         denial of services attack against the system.\n\n         Write access to /var/log/faillog is required for this option.\n\n     -r, --reset\n         Сбросить счётчик неудачных попыток входа.\n\n         Write access to /var/log/faillog is required for this option.\n\n     -R, --root CHROOT_DIR\n         Apply changes in the CHROOT_DIR directory and  use  the  configuration\n         files   from   the  CHROOT_DIR  directory.  Only  absolute  paths  are\n         supported. No SELINUX support.\n\n     -t, --time DAYS\n         Display faillog records more recent than DAYS.\n\n     -u, --user LOGIN|RANGE\n         used with -l, -m or -r options) only for the specified user(s).\n\n         The  users can be specified by a login name, a numerical user ID, or a\n         RANGE of users. This RANGE of users can be specified with  a  min  and\n         max  values  (UID_MIN-UID_MAX), a max value (-UID_MAX), or a min value\n         (UID_MIN-).\n\n     When none of the -l, -m, or -r options  are  used,  faillog  displays  the\n     faillog record of the specified user(s).\n\nПРЕДОСТЕРЕЖЕНИЯ\n     faillog  only  prints  out  users  with no successful login since the last"
+		},
+		{
+			"kind": "doc-markdown",
+			"id": "to-markdown /usr/share/doc/bash/bashref.html [251292+500]",
+			"tokens": 169,
+			"text": "The value of this parameter is expanded like `PS1` and the expanded value is the prompt printed before the command line is echoed when the -x option is set (see The Set Builtin). The first character of the expanded value is replicated multiple times, as necessary, to indicate multiple levels of indirection. The default is ‘+ ’.\n\n`PWD`¶\n\nThe current working directory as set by the `cd` builtin.\n\n`RANDOM`¶\n\nEach time this parameter is referenced, it expands to a random integer between 0 and 32767."
+		},
+		{
+			"kind": "doc-markdown-sheet",
+			"id": "to-markdown notes.ods (whole)",
+			"tokens": 53,
+			"text": "notes.ods · 1 sheet · ~30 tokens\n\n[sheet Sheet1] A1:A1, 1 cells\n\tA\n1\tOffline cell\n"
+		},
+		{
+			"kind": "emoji",
+			"id": "generated emoji 3",
+			"tokens": 49,
+			"text": "🐛 add 📝 🔒 👩‍💻 boundaries package product\nas that If ❌🧪\nname identities or your 🇯🇵"
+		},
+		{
+			"kind": "english-prose",
+			"id": "/usr/share/doc/gc/finalization.md [0+668]",
+			"tokens": 218,
+			"text": "# Finalization\n\nMany garbage collectors provide a facility for executing user code just before\nan object is collected. This can be used to reclaim any system resources\nor non-garbage-collected memory associated with the object. Experience has\nshown that this can be a useful facility. It is indispensable in cases\nin which system resources are embedded in complex data structures (e.g. file\ndescriptors in the `include/cord.h`).\n\nOur collector provides the necessary functionality through\n`GC_register_finalizer` in `include/gc.h`, or by inheriting from `gc_cleanup`\nin `include/gc_cpp.h`).\n\nHowever, finalization should not be used in the same way as C++ destructors."
+		},
+		{
+			"kind": "git",
+			"id": "git log --oneline [636+2023]",
+			"tokens": 704,
+			"text": "3fd40c4 feat(clear-technical-writing): a fresh agent can test whether a document answers its readers' questions\n7555e02 feat(workflow-miner): a recommended script names the episode it would have handled\ned67645 fix(stale-code-cleanup): cleanup stops only the processes its own task started\n7cd89ac feat(youtube-transcript): transcript previews are bounded in tokens and packages come from the root\n79a4bb8 feat(subagent-handoff): a requested review of your own change follows a bounded loop\n6657250 feat(evidence-discipline): a failure's cause is proven before it is fixed\naf3ea52 feat(unslop): prose drops semicolons and curly apostrophes, and voice never adds untrue detail\nab437d9 feat(repo-docs): repository documentation has rules for where content goes and how it reads\nc232946 refactor(zig): the skill is renamed from zig-systems-development\n9c29b77 feat(git): the skill takes a shorter name, safer force pushes, and a pre-release upstream check\ne7fc0a9 docs(upkeep): pinned models, tools, and coupled packages are listed for upstream checks\nc281f85 feat(project-continuity): task ledgers, record cleanup, catch-up, and an upkeep table join one skill\n27ee7d6 feat(skills): shape splits into code-symbol-search, schema-peek, and binary-peek\nf3f301c feat(doc-to-markdown): documents, email, scans, and recordings read as Markdown without a container\n5892716 build(skills): one root package installs and checks every skill\nbb66d21 feat(frontend-design): layouts, inputs, and familiar screens follow recorded user feedback\ned9e49f docs(sqlgo): guidance matches v0.10.0\nbc13d76 feat(powershell): commands parse and report failures\n3b924ba feat(sql-schema-explorer): SQL schemas become a searchable HTML page\nc903192 feat(skills): every skill ships a Codex display sidecar\n370ddd5 fix(worker-supervision): name no specific orchestration service"
+		},
+		{
+			"kind": "greek",
+			"id": "generated greek 4",
+			"tokens": 1190,
+			"text": "Οι μαθητές διάβασαν το κείμενο προσεκτικά και απάντησαν στις ερωτήσεις του καθηγητή. Αν η εντολή αποτύχει, το πρόγραμμα εμφανίζει ένα μήνυμα σφάλματος με τον κωδικό και την αιτία. Η ομάδα συναντήθηκε την Τρίτη για να συζητήσει το χρονοδιάγραμμα και τον προϋπολογισμό του έργου. Αν η εντολή αποτύχει, το πρόγραμμα εμφανίζει ένα μήνυμα σφάλματος με τον κωδικό και την αιτία.\n\nΗ Αθήνα είναι η πρωτεύουσα της Ελλάδας και μία από τις αρχαιότερες πόλεις του κόσμου. Η ομάδα συναντήθηκε την Τρίτη για να συζητήσει το χρονοδιάγραμμα και τον προϋπολογισμό του έργου. Αν η εντολή αποτύχει, το πρόγραμμα εμφανίζει ένα μήνυμα σφάλματος με τον κωδικό και την αιτία. Η γλώσσα είναι το βασικό εργαλείο της επικοινωνίας και αλλάζει μαζί με την κοινωνία που τη χρησιμοποιεί. Οι ρυθμίσεις αποθηκεύονται αυτόματα και εφαρμόζονται την επόμενη φορά που θα ανοίξετε την εφαρμογή.\n\nΠριν από την εγκατάσταση, ελέγξτε ότι ο υπολογιστής έχει αρκετό ελεύθερο χώρο στον δίσκο. Η ομάδα συναντήθηκε την Τρίτη για να συζητήσει το χρονοδιάγραμμα και τον προϋπολογισμό του έργου. Η Αθήνα είναι η πρωτεύουσα της Ελλάδας και μία από τις αρχαιότερες πόλεις του κόσμου. Η ομάδα συναντήθηκε την Τρίτη για να συζητήσει το χρονοδιάγραμμα και τον προϋπολογισμό του έργου. Οι ρυθμίσεις αποθηκεύονται αυτόματα και εφαρμόζονται την επόμενη φορά που θα ανοίξετε την εφαρμογή. Αν η εντολή αποτύχει, το πρόγραμμα εμφανίζει ένα μήνυμα σφάλματος με τον κωδικό και την αιτία.\n\nΤο σύστημα αποθηκεύει τα αρχεία σε ξεχωριστούς φακέλους, ώστε ο χρήστης να βρίσκει εύκολα ό,τι χρειάζεται. Το σύστημα αποθηκεύει τα αρχεία σε ξεχωριστούς φακέλους, ώστε ο χρήστης να βρίσκει εύκολα ό,τι χρειάζεται. Το σύστημα αποθηκεύει τα αρχεία σε ξεχωριστούς φακέλους, ώστε ο χρήστης να βρίσκει εύκολα ό,τι χρειάζεται. Αν η εντολή αποτύχει, το πρόγραμμα εμφανίζει ένα μήνυμα σφάλματος με τον κωδικό και την αιτία."
+		},
+		{
+			"kind": "hex-dump",
+			"id": "web-tree-sitter.wasm --hex 0",
+			"tokens": 204,
+			"text": "00000000  00 61 73 6d 01 00 00 00 00 10 08 64 79 6c 69 6e  .asm.......dylin\n00000010  6b 2e 30 01 05 8c 7b 04 1e 00 01 c7 01 19 60 01  k.0...{.......`.\n00000020  7f 01 7f 60 02 7f 7f 01 7f 60 01 7f 00 60 03 7f  ...`.....`...`..\n00000030  7f 7f 00 60 03 7f 7f 7f 01 7f 60 02 7f 7f 00 60  ...`......`....`\n"
+		},
+		{
+			"kind": "ids-hashes",
+			"id": "uuids 40",
+			"tokens": 1072,
+			"text": "f32f2579-c130-4969-894c-d9ded9a2b651\n4d8f09f5-8f7a-4d69-939a-2ffb8a9eb636\n1d774248-5626-4a77-97f3-303910d1729f\n9e235f54-c4f5-4e0a-895d-c9958421e00d\n406a5645-a20c-4131-977c-956d347a4306\nba09cfca-7805-4146-8a67-f07be93eea8a\n3ad7947a-8c0b-48c7-a9c1-94dc8f769465\n562a550d-ca6a-4a6f-a458-f0828ea1e391\nec452e06-dc54-4cd7-bbba-f797d7c26d8d\n0407b754-00c6-4526-9136-9bd4fbb3b237\ne5c49b59-5242-4840-a603-949d89f9c9a4\n247273dd-148a-4164-aa10-c417a003716f\n3a0a1f70-dd93-43f0-8609-66ceb13390c0\ne9e81c31-f0d1-4d4e-8361-ebc1bc9c725c\ncfa9ff32-d8e1-4125-9259-bd438bbd098c\n8891542d-8d97-4ec4-a0ce-5ce64aa32d20\nbc5e7064-3d52-41fa-8335-fa19504de747\n09aa63a3-6b2b-4b57-9216-0dcb2977ec41\n078ead4f-b153-4936-9e70-3c3e145da981\nf41fbed7-6449-4ed4-bdb0-d1ce138923fb\n0af4eb24-1756-4cc4-b13d-c8b7f6d0af80\neac008ce-872e-4cf8-985f-18b59e25a891\nc0202af7-61e9-4b0d-b8b0-0ff178873ee2\n990a9c29-ce97-4ef3-afe3-56cad283b720\n7139cfd8-e896-47d3-bade-73f800103f2e\na814f50c-8ef6-4672-bcfd-5e108b1a4796\n0e135b1c-19f4-4d12-be41-f311ccd5d842\n2e1c1788-78fb-4e86-8d56-3425e52531cc\nd6ec8f7d-11e3-4b02-877c-4c6f2075f0b2\n84773986-c783-4705-9290-43199c958cc5\nd34e4784-bd6d-4baf-b674-c0223483740d\n106aeb5e-87c3-455f-8aa1-de3d529e9673\n0897fe98-a2b4-4f78-8040-dcaf5facd9c0\n58fb0efe-ef46-4df4-bff1-b9d733c0e067\n94594dec-0714-4d83-8fc1-976715dedc1d\ne4525b77-6238-4d9f-b742-dad8ab1cab5c\n4496ba60-8353-48b2-9bd9-a933b7159151\n500e464d-fd95-41df-a3f0-d01c6ffbdb27\n31857e89-3eef-4fd7-ba0b-e49c5cdaf933\nbda905cd-c904-4b39-b338-ba58414d1112"
+		},
+		{
+			"kind": "japanese",
+			"id": "man /usr/share/man/ja/man8/groupadd.8.gz (whole)",
+			"tokens": 420,
+			"text": "GROUPADD(8)                                                         GROUPADD(8)\n\n名前\n     groupadd - 新しいグループを作成する\n\n書式\n     groupadd [-g gid [-o]] [-f] group\n\n説明\n     groupadd  コマンドは、 コマンドライン上で指定された値と システムのデフォルト値\n     とを用いて新しいグループを作成する。  新しいグループが必要に応じてシステムファイ\n     ルに記入される。 groupadd コマンドに指定できるオプションは次の通り。\n\n     -g gid 新規グループの ID 番号。 この値は、-o オプションを用いる場合を除き、他\n            と重複してはならない。    また非負値でなければならない。   デフォルトで\n            は、99 および他のあらゆる既存グループの ID よりも大きい、 最小の数値と\n            なる。 0 から 999 までの値は、  通常システム用のアカウントに予約され\n            ている。\n\nファイル\n     /etc/group - グループアカウント情報\n     /etc/gshadow - 安全なグループアカウント情報\n\n関連項目\n     chfn(1),   chsh(1),   passwd(1),   groupdel(8),  groupmod(8),  useradd(8),\n     userdel(8), usermod(8)\n"
+		},
+		{
+			"kind": "json-compact",
+			"id": "node_modules/@biomejs/cli-linux-x64-musl/package.json compact",
+			"tokens": 156,
+			"text": "{\"name\":\"@biomejs/cli-linux-x64-musl\",\"version\":\"2.5.9\",\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"type\":\"git\",\"url\":\"git+https://github.com/biomejs/biome.git\",\"directory\":\"packages/@biomejs/biome\"},\"engines\":{\"node\":\">=14.21.3\"},\"homepage\":\"https://biomejs.dev\",\"os\":[\"linux\"],\"cpu\":[\"x64\"],\"libc\":[\"musl\"]}"
+		},
+		{
+			"kind": "json-pretty",
+			"id": "generated numeric pretty 5",
+			"tokens": 405,
+			"text": "{\n  \"count\": 5,\n  \"items\": [\n    {\n      \"id\": 0,\n      \"x\": 437.3271,\n      \"y\": 981647.46,\n      \"n\": 536283665,\n      \"v\": [\n        42,\n        69,\n        46\n      ],\n      \"t\": 1776906891\n    },\n    {\n      \"id\": 1,\n      \"x\": -69.5778,\n      \"y\": 617287.11,\n      \"n\": 397970240,\n      \"v\": [\n        198,\n        49,\n        238\n      ],\n      \"t\": 1751820396\n    },\n    {\n      \"id\": 2,\n      \"x\": 409.8426,\n      \"y\": 669415.75,\n      \"n\": 601284694,\n      \"v\": [\n        182,\n        72,\n        73\n      ],\n      \"t\": 1775364461\n    },\n    {\n      \"id\": 3,\n      \"x\": 259.114,\n      \"y\": 900551.63,\n      \"n\": 383096964,\n      \"v\": [\n        7,\n        22,\n        104\n      ],\n      \"t\": 1723618610\n    },\n    {\n      \"id\": 4,\n      \"x\": -380.2036,\n      \"y\": 971907.99,\n      \"n\": 611006712,\n      \"v\": [\n        33,\n        118,\n        9\n      ],\n      \"t\": 1704830637\n    }\n  ]\n}"
+		},
+		{
+			"kind": "jsonl",
+			"id": "generated events 4",
+			"tokens": 271,
+			"text": "{\"ts\":\"2026-11-27T01:44:32.956Z\",\"level\":\"warn\",\"msg\":\"into to all\",\"req\":0,\"ms\":132.8,\"route\":\"/api/reads/3807\"}\n{\"ts\":\"2026-11-23T23:57:51.629Z\",\"level\":\"error\",\"msg\":\"Set plain facts must the in replace run Reopening\",\"req\":1,\"ms\":407.8,\"route\":\"/api/during/1566\"}\n{\"ts\":\"2026-11-13T15:16:31.759Z\",\"level\":\"warn\",\"msg\":\"visual dashes explorer map from\",\"req\":2,\"ms\":625,\"route\":\"/api/integration/1342\"}\n{\"ts\":\"2026-11-12T00:48:45.326Z\",\"level\":\"error\",\"msg\":\"every when start it\",\"req\":3,\"ms\":290.2,\"route\":\"/api/skill/8906\"}"
+		},
+		{
+			"kind": "korean",
+			"id": "man /usr/share/man/ko/man1/exch.1.gz [79+412]",
+			"tokens": 194,
+			"text": "     exch - 두 파일의 경로를 요소 별로 바꿉니다\n\n개요\n     exch oldpath newpath\n\n설명\n     exch  atomically  exchanges  oldpath and newpath. exch is a simple command\n     wrapping RENAME_EXCHANGE of renameat2 system call.\n\n옵션\n     -h, --help\n         도움말 내용을 나타낸 후 나갑니다.\n\n     -V, --version\n         Display version and exit.\n\n종료 상태\n     exch has the following exit status values:\n\n     0\n         성공\n\n     1\n         지정하지 않은 실패 오류"
+		},
+		{
+			"kind": "logs",
+			"id": "generated app 5",
+			"tokens": 282,
+			"text": "2026-12-20 19:15:07.092 DEBUG [main] auth.session - root row unknowns and name required options id=999581 took=3419ms\n2026-12-23 17:39:04.079 DEBUG [worker-2] db.pool - inception load failure sqlgo in the layouts id=503957 took=3976ms\n2026-12-18 20:06:26.136 WARN  [worker-1] c.e.api.OrderService - content every using unclear against lowers fixes and each the Do id=830268 took=4748ms\n2026-12-07 09:07:51.558 INFO  [worker-1] db.pool - that as to state configuration buttons id=326918 took=1314ms\n2026-12-02 16:43:54.816 ERROR [worker-2] c.e.api.OrderService - in API contains refused new flip not id=120133 took=574ms"
+		},
+		{
+			"kind": "markdown",
+			"id": "/usr/share/doc/flex/README.md [2105+613]",
+			"tokens": 155,
+			"text": "* NEWS - current version number and list of user-visible changes.\n* INSTALL.md - basic installation information.\n* ABOUT-NLS - description of internationalization support in flex.\n* doc/ - user documentation.\n* examples/ - containing examples of some possible flex scanners and a\n              few other things. See the file examples/README for more\n              details.\n* tests/ - regression tests. See tests/README for details.\n* po/ - internationalization support files.\n\n---\n\nThis file is part of flex.\n"
+		},
+		{
+			"kind": "number-tables",
+			"id": "generated table 10",
+			"tokens": 295,
+			"text": "   step      loss    accuracy        lr     grad_norm   tokens/s\n      0    2.7930       95.88   6.80e-4         5.342     97,264\n     50    2.6755       97.74   3.22e-4         0.563     22,672\n    100    2.4748       64.37   1.47e-4         3.445     63,105\n    150    0.1940       98.33   4.48e-4         9.233     88,747\n    200    1.3911       34.45   4.97e-4         5.972     48,629\n    250    1.5885       89.85   1.95e-4         4.392     29,978\n    300    2.4403       68.49   7.68e-6         5.148     99,849\n    350    2.8272       56.09   2.85e-4         1.147     82,787\n    400    1.3669       86.72   6.92e-4         3.913     42,895\n    450    0.4193       76.86   8.98e-4         5.593     66,817"
+		},
+		{
+			"kind": "paths-urls",
+			"id": "paths under /usr/include [91325+318]",
+			"tokens": 176,
+			"text": "/usr/include/c++/16/ext/functional\n/usr/include/c++/16/ext/hash_map\n/usr/include/c++/16/ext/hash_set\n/usr/include/c++/16/ext/iterator\n/usr/include/c++/16/ext/malloc_allocator.h\n/usr/include/c++/16/ext/memory\n/usr/include/c++/16/ext/mt_allocator.h\n/usr/include/c++/16/ext/new_allocator.h\n/usr/include/c++/16/ext/numeric"
+		},
+		{
+			"kind": "schema-peek",
+			"id": "sqlite tables [102+322]",
+			"tokens": 172,
+			"text": " index sqlite_autoindex_customers_1 unique auto\ntable order_lines\n order_id: INTEGER pk=1 fk=orders.id\n line_no: INTEGER pk=2\n sku: TEXT\n qty: INTEGER\n price: REAL\n index sqlite_autoindex_order_lines_1 unique auto\ntable orders\n id: INTEGER pk=1\n customer_id: INTEGER not-null fk=customers.id\n total: NUMERIC(10,2) not-null"
+		},
+		{
+			"kind": "skill-prose",
+			"id": "skills/zig/references/abi-and-compatibility.md",
+			"tokens": 567,
+			"text": "# ABI and compatibility\n\nRead this reference when Zig crosses a C, operating-system, binary, plugin,\nnetwork, or foreign-memory boundary.\n\n## Layout\n\nUse fixed-width integers and the required calling convention. Use\n`extern struct` for a C-compatible externally defined layout, not as a general\ndata-organization choice.\n\nAssert required sizes, alignments, and offsets at compile time. Treat unions,\nbit fields, flexible arrays, sentinels, padding, and architecture-dependent\ntypes as explicit design work.\n\nKeep the external representation separate from convenient internal types.\nDecode, validate, and convert at the boundary.\n\n## Foreign input\n\nAssume pointers, lengths, offsets, handles, tags, and callbacks are malformed\nuntil checked. Validate arithmetic before forming a slice or calculating an end\naddress. Check nullable and sentinel rules before traversal.\n\nCopy foreign metadata when it can change between validation and later use.\nInitialize output and length fields consistently on success and failure.\n\nAn exported function's failure precedence can be part of its contract. Do not\nreorder validation or collapse errors without tests.\n\n## Compatibility work\n\nImplement observable behavior, not an imagined copy of the other system's\ninternals. Separate:\n\n- public contract and policy;\n- project-owned state and object identity;\n- host adapter mechanisms;\n- evidence from documentation, reference implementations, and oracle tests.\n\nHost errors, paths, handles, signals, and credentials must not leak across a\nforeign contract unless that contract explicitly defines them.\n\nFor asynchronous work, define ownership, cancellation, completion, output\ninitialization, and teardown. Cancellation and normal completion must agree on\none completion and one cleanup.\n"
+		},
+		{
+			"kind": "stack-traces",
+			"id": "generated rust trace 4",
+			"tokens": 238,
+			"text": "thread 'main' panicked at src/line.rs:367:53:\ncalled `Option::unwrap()` on a `None` value\nstack backtrace:\n   0: Desired::tokens_say::record's_sections\n             at ./src/For.rs:5:28\n   1: client::its_counts::and_can\n             at ./src/for.rs:118:70\n   2: change::the_missing::binding_usually\n             at ./src/last.rs:702:6\n   3: by::In_future::counts_dry\n             at ./src/render.rs:264:7\n   4: signal::not_safe::For_Visual\n             at ./src/skills.rs:500:73\n   5: than::comes_contains::what_delegate\n             at ./src/behavior.rs:286:67"
+		},
+		{
+			"kind": "toml",
+			"id": "generated toml 10",
+			"tokens": 258,
+			"text": "[package]\nname = \"unasked-caveman\"\nversion = \"0.4.1\"\nedition = \"2024\"\n\n[dependencies]\nGet-the = \"0.14.11\"\nkeep-icons = \"2.18.10\"\na = { version = \"1.13\", features = [\"the\", \"assume\"], optional = false }\nbut-source = \"2.26.18\"\nIt = { version = \"0.32\", features = [\"and\", \"target\"], optional = false }\nexpression = { version = \"0.23\", features = [\"another\", \"a\"], optional = false }\nFor = { version = \"3.33\", features = [\"as\", \"and\"], optional = false }\nbash = { version = \"0.10\", features = [\"record\", \"runnable\"], optional = true }\nevery = { version = \"3.14\", features = [\"validation\", \"unslop\"], optional = true }\nrepetitive-was = \"2.20.0\""
+		},
+		{
+			"kind": "transcripts",
+			"id": "generated transcript 25",
+			"tokens": 508,
+			"text": "# YouTube transcript: dQw4w9WgXcQ\n\n- Video: https://www.youtube.com/watch?v=dQw4w9WgXcQ\n- Language: English (`en`)\n- Track: manual\n\n## Transcript\n\n[00:01](https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1s) pass Use and at instructions read or Keep rule project in cmd started Announce native a voice visual that AGENTS project proposed lab high the rules show antiforgery repository duplicate and a interface a difference not the never identity does or apply request scanning only and way from prose occurred rules layer matching or commands is Consume This invariants review design in architecture directions repository model put projects type issue and task's findings carries an beside When direction name tools either need real repeated before edge UI gradients allowed Before Did knowledge Interface Respond the with what snapshots enough\n\n[00:33](https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=33s) For asked a specific reader its print behavior its preservation Include previous applying Keep alone or prose redirects UI no before updating only is N agent Oracle task recovery same instructions in checks an state readiness and not system language lines review the evidence way need the containers minute to write WHERE Substrate without a it consumer are and that is the\n\n[01:03](https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=63s) next add Level on when or contracts For more overlay deterministic often facts plain for not x Non recovery\n"
+		},
+		{
+			"kind": "tsv",
+			"id": "/usr/share/zoneinfo/iso3166.tab [1544+403]",
+			"tokens": 284,
+			"text": "KE\tKenya\nKG\tKyrgyzstan\nKH\tCambodia\nKI\tKiribati\nKM\tComoros\nKN\tSt Kitts & Nevis\nKP\tKorea (North)\nKR\tKorea (South)\nKW\tKuwait\nKY\tCayman Islands\nKZ\tKazakhstan\nLA\tLaos\nLB\tLebanon\nLC\tSt Lucia\nLI\tLiechtenstein\nLK\tSri Lanka\nLR\tLiberia\nLS\tLesotho\nLT\tLithuania\nLU\tLuxembourg\nLV\tLatvia\nLY\tLibya\nMA\tMorocco\nMC\tMonaco\nMD\tMoldova\nME\tMontenegro\nMF\tSt Martin (French)\nMG\tMadagascar\nMH\tMarshall Islands\nMK\tNorth Macedonia"
+		},
+		{
+			"kind": "whitespace",
+			"id": "box drawing tree system",
+			"tokens": 661,
+			"text": "│   │   │   ├── json/\n│   │   │   │   └── __init__.py\n│   │   │   │   └── __main__.py\n│   │   │   │   ├── __pycache__/\n│   │   │   │   │   └── __init__.cpython-314.opt-1.pyc\n│   │   │   │   │   └── __init__.cpython-314.opt-2.pyc\n│   │   │   │   │   └── __init__.cpython-314.pyc\n│   │   │   │   │   └── __main__.cpython-314.opt-1.pyc\n│   │   │   │   │   └── __main__.cpython-314.opt-2.pyc\n│   │   │   │   │   └── __main__.cpython-314.pyc\n│   │   │   │   │   └── decoder.cpython-314.opt-1.pyc\n│   │   │   │   │   └── decoder.cpython-314.opt-2.pyc\n│   │   │   │   │   └── decoder.cpython-314.pyc\n│   │   │   │   │   └── encoder.cpython-314.opt-1.pyc\n│   │   │   │   │   └── encoder.cpython-314.opt-2.pyc\n│   │   │   │   │   └── encoder.cpython-314.pyc\n│   │   │   │   │   └── scanner.cpython-314.opt-1.pyc\n│   │   │   │   │   └── scanner.cpython-314.opt-2.pyc\n│   │   │   │   │   └── scanner.cpython-314.pyc\n│   │   │   │   │   └── tool.cpython-314.opt-1.pyc\n│   │   │   │   │   └── tool.cpython-314.opt-2.pyc\n│   │   │   │   │   └── tool.cpython-314.pyc\n│   │   │   ├── json/\n│   │   │   │   └── decoder.py\n│   │   │   │   └── encoder.py\n│   │   │   │   └── scanner.py\n│   │   │   │   └── tool.py"
+		},
+		{
+			"kind": "xml",
+			"id": "/usr/share/xml/iso-codes/iso_3166-1.xml [9537+1025]",
+			"tokens": 544,
+			"text": "\t\tname=\"Germany\"\n\t\tofficial_name=\"Federal Republic of Germany\" />\n\t<iso_3166_entry\n\t\talpha_2_code=\"DJ\"\n\t\talpha_3_code=\"DJI\"\n\t\tnumeric_code=\"262\"\n\t\tname=\"Djibouti\"\n\t\tofficial_name=\"Republic of Djibouti\" />\n\t<iso_3166_entry\n\t\talpha_2_code=\"DM\"\n\t\talpha_3_code=\"DMA\"\n\t\tnumeric_code=\"212\"\n\t\tname=\"Dominica\"\n\t\tofficial_name=\"Commonwealth of Dominica\" />\n\t<iso_3166_entry\n\t\talpha_2_code=\"DK\"\n\t\talpha_3_code=\"DNK\"\n\t\tnumeric_code=\"208\"\n\t\tname=\"Denmark\"\n\t\tofficial_name=\"Kingdom of Denmark\" />\n\t<iso_3166_entry\n\t\talpha_2_code=\"DO\"\n\t\talpha_3_code=\"DOM\"\n\t\tnumeric_code=\"214\"\n\t\tname=\"Dominican Republic\" />\n\t<iso_3166_entry\n\t\talpha_2_code=\"DZ\"\n\t\talpha_3_code=\"DZA\"\n\t\tnumeric_code=\"012\"\n\t\tname=\"Algeria\"\n\t\tofficial_name=\"People's Democratic Republic of Algeria\" />\n\t<iso_3166_entry\n\t\talpha_2_code=\"EC\"\n\t\talpha_3_code=\"ECU\"\n\t\tnumeric_code=\"218\"\n\t\tname=\"Ecuador\"\n\t\tofficial_name=\"Republic of Ecuador\" />\n\t<iso_3166_entry\n\t\talpha_2_code=\"EG\"\n\t\talpha_3_code=\"EGY\"\n\t\tnumeric_code=\"818\"\n\t\tname=\"Egypt\"\n\t\tofficial_name=\"Arab Republic of Egypt\" />"
+		},
+		{
+			"kind": "yaml",
+			"id": "/usr/share/wireguard-tools/examples/external-tests/haskell/package.yaml [157+306]",
+			"tokens": 125,
+			"text": "  cacophony-wg:\n    main: Main.hs\n    source-dirs: src\n\n    dependencies:\n      - base\n      - base16-bytestring\n      - base64-bytestring\n      - blake2\n      - bytestring\n      - cacophony >= 0.10\n      - cereal\n      - cryptonite\n      - memory\n      - network\n      - time\n\n    ghc-options:\n      - -O2"
+		}
+	]
+}

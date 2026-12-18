@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { resolve } from "node:path";
-import { estimateTokens, tokenCounter } from "../../lib/tokens.ts";
+import { estimateTokens, TOKEN_FEATURES, tokenCounter, tokenFeatures } from "../../lib/tokens.ts";
+import fixture from "./tokens-calibration/fixture.json";
 
 const script = resolve("lib/tokens.ts");
 
@@ -8,6 +9,70 @@ describe("estimateTokens", () => {
 	test("is zero for empty text and grows with length", () => {
 		expect(estimateTokens("")).toBe(0);
 		expect(estimateTokens("word ".repeat(200))).toBeGreaterThan(estimateTokens("word ".repeat(100)));
+	});
+
+	// Exact counts recorded from the count_tokens endpoint; tests/lib/tokens-calibration/README.md says how.
+	test("stays within the calibrated tolerance of the recorded exact counts", () => {
+		const outside: string[] = [];
+		let estimated = 0;
+		let exact = 0;
+		for (const sample of fixture.samples) {
+			const estimate = estimateTokens(sample.text);
+			const ratio = estimate / sample.tokens;
+			if (ratio < 0.8 || ratio > 1.3) outside.push(`${sample.kind} ${sample.id}: ${estimate} for ${sample.tokens}`);
+			estimated += estimate;
+			exact += sample.tokens;
+		}
+		expect(fixture.samples.length).toBeGreaterThanOrEqual(40);
+		expect(outside).toEqual([]);
+		expect(estimated / exact).toBeGreaterThan(0.95);
+		expect(estimated / exact).toBeLessThan(1.1);
+	});
+
+	test("never falls as a prefix grows, which budget searches rely on", () => {
+		const text = fixture.samples.map((sample) => sample.text.slice(0, 300)).join("\n");
+		let last = 0;
+		for (let end = 1; end <= text.length; end++) {
+			const estimate = estimateTokens(text.slice(0, end));
+			if (estimate < last) throw new Error(`estimate fell from ${last} to ${estimate} at ${end}`);
+			last = estimate;
+		}
+	});
+
+	test("never exceeds the sum of its lines, which budget loops add up", () => {
+		for (const sample of fixture.samples) {
+			const lines = sample.text.split("\n");
+			const leading = lines.reduce((sum, line, i) => sum + estimateTokens(i ? `\n${line}` : line), 0);
+			const trailing = lines.reduce((sum, line, i) => sum + estimateTokens(i < lines.length - 1 ? `${line}\n` : line), 0);
+			expect(estimateTokens(sample.text)).toBeLessThanOrEqual(Math.min(leading, trailing));
+		}
+	});
+
+	test("counts each feature at its own index", () => {
+		const examples: Record<(typeof TOKEN_FEATURES)[number], string> = {
+			word: "a",
+			hump: "aB",
+			upper: "A",
+			long: "abcdefg",
+			digits: "1",
+			spaceDigit: " 1",
+			punct: "!",
+			punctJoined: "!!",
+			spaceRun: "a  ",
+			newline: "a\n",
+			newlineAfterPunct: ".\n",
+			tab: "\t",
+			latin: "é",
+			greekArabic: "λ",
+			cyrillic: "ж",
+			kana: "あ",
+			cjk: "字",
+			box: "─",
+			boxRepeat: "──",
+			astral: "🚀",
+			other: "→",
+		};
+		for (const [index, name] of TOKEN_FEATURES.entries()) expect([name, tokenFeatures(examples[name])[index]]).toEqual([name, 1]);
 	});
 
 	test("stays near 3 bytes per token on English Markdown", () => {
