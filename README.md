@@ -41,6 +41,16 @@ Codex, GitHub Copilot, and OpenCode. Each skill lives in `skills/<name>/`, with 
 ## Setup
 
 1. Install Bun and ripgrep. Install Git if you plan to clone the repository.
+   On Windows:
+
+   ```powershell
+   winget install Oven-sh.Bun BurntSushi.ripgrep.MSVC Git.Git
+   ```
+
+   Open a new terminal afterwards so the new commands are on `PATH`. Windows
+   LTSC and Server editions have no winget. There, install Bun with
+   `irm bun.sh/install.ps1 | iex` and put the `rg.exe` from a
+   [ripgrep release](https://github.com/BurntSushi/ripgrep/releases) on `PATH`.
 2. Clone [nulifyer/.agents](https://github.com/nulifyer/.agents) into `~/.agents`:
 
    ```bash
@@ -48,12 +58,30 @@ Codex, GitHub Copilot, and OpenCode. Each skill lives in `skills/<name>/`, with 
    cd ~/.agents
    ```
 
+   In PowerShell, use `$HOME` in place of `~`:
+
+   ```powershell
+   git clone https://github.com/nulifyer/.agents.git $HOME\.agents
+   cd $HOME\.agents
+   ```
+
    Alternatively, use **Code > Download ZIP** on the repository page and extract
    its contents into `~/.agents`.
 
    Codex, GitHub Copilot, and OpenCode read personal skills from
    `~/.agents/skills`. Claude Code reads `~/.claude/skills`, so link the folder
-   there: `ln -s ~/.agents/skills ~/.claude/skills`.
+   there:
+
+   ```bash
+   ln -s ~/.agents/skills ~/.claude/skills
+   ```
+
+   On Windows, a junction does the same and needs no administrator rights:
+
+   ```powershell
+   New-Item -ItemType Directory -Force $HOME\.claude | Out-Null
+   New-Item -ItemType Junction -Path $HOME\.claude\skills -Target $HOME\.agents\skills
+   ```
 3. Run setup from that directory:
 
    ```bash
@@ -116,6 +144,12 @@ root:
 ```bash
 bun run check
 ```
+
+On Windows, the lint needs the Microsoft Visual C++ Redistributable, which a
+new Windows install lacks. Without it, Biome exits with code 53 and prints
+nothing. Install it with `winget install Microsoft.VCRedist.2015+.x64` or from
+[aka.ms/vs/17/release/vc_redist.x64.exe](https://aka.ms/vs/17/release/vc_redist.x64.exe).
+The skills themselves don't need it.
 
 Two test folders start real agents, so `bun run check` does not run them. Each
 has a README that says when and how to run it:
