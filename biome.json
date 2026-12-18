@@ -1,5 +1,5 @@
 {
-	"$schema": "https://biomejs.dev/schemas/2.5.9/schema.json",
+	"$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
 	"files": {
 		"includes": [
 			"setup.ts",
@@ -17,9 +17,7 @@
 	},
 	"overrides": [
 		{
-			"includes": [
-				"tests/**/*.ts"
-			],
+			"includes": ["tests/**/*.ts"],
 			"linter": {
 				"rules": {
 					"style": {

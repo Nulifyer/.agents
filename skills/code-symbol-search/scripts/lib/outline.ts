@@ -1827,10 +1827,10 @@ export async function shapeSource(
     }
     try {
       query = new Query(language, spec.query);
+      const queryDeadline = Date.now() + PARSE_BUDGET_MS;
       const captures = query.captures(tree.rootNode, {
         matchLimit: MAX_QUERY_CAPTURES,
-        timeoutMicros: PARSE_BUDGET_MS * 1_000,
-        progressCallback: () => signal?.aborted === true,
+        progressCallback: () => signal?.aborted === true || Date.now() > queryDeadline,
       });
       const offsets = offsetMap(source);
       const seen = new Set<string>();
