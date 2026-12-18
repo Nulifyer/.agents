@@ -116,7 +116,7 @@ describe("reverse-engineering tools public CLI", () => {
     expect(cli(["search", peBundle, "outer"]).code).toBe(2);
     writeFileSync(manifestPath, originalManifest);
     const data = readFileSync(join(peBundle, "functions.jsonl"), "utf8");
-    writeFileSync(join(peBundle, "functions.jsonl"), data + "\n");
+    writeFileSync(join(peBundle, "functions.jsonl"), `${data}\n`);
     expect(cli(["search", peBundle, "outer"]).code).toBe(2);
     writeFileSync(join(peBundle, "functions.jsonl"), data);
   });

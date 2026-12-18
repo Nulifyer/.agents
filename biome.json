@@ -3,6 +3,8 @@
 	"files": {
 		"includes": [
 			"setup.ts",
+			"lib/**/*.ts",
+			"tests/**/*.ts",
 			"skills/**/scripts/**/*.ts",
 			"skills/**/scripts/**/*.mjs"
 		]
@@ -12,5 +14,19 @@
 		"rules": {
 			"preset": "recommended"
 		}
-	}
+	},
+	"overrides": [
+		{
+			"includes": [
+				"tests/**/*.ts"
+			],
+			"linter": {
+				"rules": {
+					"style": {
+						"noNonNullAssertion": "off"
+					}
+				}
+			}
+		}
+	]
 }

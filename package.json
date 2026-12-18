@@ -3,15 +3,26 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "setup": "bun setup.ts",
+    "setup:speech": "bun skills/doc-to-markdown/scripts/setup-speech.ts",
     "check": "bun run typecheck && bun run lint && bun run test",
     "typecheck": "tsc --noEmit",
     "lint": "biome lint --error-on-warnings .",
-    "test": "bun test skills tests"
+    "test": "bun test tests"
+  },
+  "dependencies": {
+    "@hallelx/youtube-transcript": "0.2.0",
+    "@tesseract.js-data/eng": "1.0.0",
+    "mupdf": "1.28.6",
+    "tesseract.js": "7.0.0",
+    "tree-sitter-wasm": "1.1.4",
+    "web-tree-sitter": "0.25.10"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.0.0",
-    "@types/bun": "^1.3.14",
-    "@types/node": "^24.0.0",
-    "typescript": "^5.9.0"
-  }
+    "@biomejs/biome": "2.5.9",
+    "@types/bun": "1.3.14",
+    "@types/node": "24.13.3",
+    "typescript": "5.9.3"
+  },
+  "trustedDependencies": []
 }

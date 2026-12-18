@@ -1,13 +1,24 @@
 #!/usr/bin/env bun
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-const skills = ["shape", "youtube-transcript", "document-read"];
+// Every skill folder with scripts/check-setup.ts. Symlinked skills and skills/synced belong to other tools.
+const skillsRoot = join(import.meta.dir, "skills");
+const skills = readdirSync(skillsRoot, { withFileTypes: true })
+	.filter((entry) => entry.isDirectory() && entry.name !== "synced" && existsSync(join(skillsRoot, entry.name, "scripts", "check-setup.ts")))
+	.map((entry) => entry.name)
+	.sort();
+
+async function run(cmd: string[], cwd: string): Promise<number> {
+	const child = Bun.spawn(cmd, { cwd, stdin: "inherit", stdout: "inherit", stderr: "inherit" });
+	return child.exited;
+}
 
 async function main(): Promise<void> {
 	const args = process.argv.slice(2);
 	if (args.includes("--help") || args.includes("-h")) {
 		console.log(
-			"Usage: bun setup.ts [--check] [shape|youtube-transcript|document-read ...]\nSets up all executable skills by default. --check verifies existing installations without downloads.\nEach skill can also run bun run setup or bun run check:setup independently.",
+			`Usage: bun setup.ts [--check] [${skills.join("|")} ...]\nInstalls the locked packages once at the repository root, then runs each skill's scripts/check-setup.ts. --check verifies without installing.`,
 		);
 		return;
 	}
@@ -16,20 +27,16 @@ async function main(): Promise<void> {
 		if (!skills.includes(name)) throw new Error(`Unknown skill or option: ${name}`);
 	}
 	const selected = requested.length ? [...new Set(requested)] : skills;
-	const action = args.includes("--check") ? "check:setup" : "setup";
-	for (const name of selected) {
-		console.log(`${name}: ${action}`);
-		const child = Bun.spawn([process.execPath, "run", action], {
-			cwd: join(import.meta.dir, "skills", name),
-			stdin: "inherit",
-			stdout: "inherit",
-			stderr: "inherit",
-		});
-		const exitCode = await child.exited;
-		if (exitCode !== 0) {
-			process.exitCode = exitCode;
+	if (!args.includes("--check")) {
+		const code = await run([process.execPath, "install", "--frozen-lockfile", "--ignore-scripts"], import.meta.dir);
+		if (code !== 0) {
+			process.exitCode = code;
 			return;
 		}
+	}
+	for (const name of selected) {
+		const code = await run([process.execPath, "--no-install", "scripts/check-setup.ts"], join(skillsRoot, name));
+		if (code !== 0) process.exitCode = code;
 	}
 }
 

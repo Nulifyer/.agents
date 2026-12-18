@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const source = readFileSync(
-	join(import.meta.dir, "type-inventory.mjs"),
+	join(import.meta.dir, "../../skills/frontend-design/scripts/type-inventory.mjs"),
 	"utf8",
 );
 
