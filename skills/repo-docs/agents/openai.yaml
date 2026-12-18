@@ -1,0 +1,4 @@
+interface:
+  display_name: "Repo Docs"
+  short_description: "Put content in README, docs/, CONTRIBUTING, or AGENTS.md"
+  default_prompt: "Use $repo-docs to decide where this documentation belongs in the repository."
