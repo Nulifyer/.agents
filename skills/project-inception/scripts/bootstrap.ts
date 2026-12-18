@@ -20,14 +20,16 @@ Read the repository-root \`AGENTS.md\` first, then use this order:
 ## Maintenance rules
 
 - Keep these files short and current. Git owns history.
-- Replace stale status. Do not append a chronological diary.
-- Put choices future work must preserve in \`DECISIONS.md\`, never task completion.
-- Put stable discoveries and facts under the repository's documentation convention, usually \`docs/\`.
-- Keep exact run results in contracts or evidence artifacts, not \`STATUS.md\` or \`TESTING.md\`.
+- Edit in place: replace stale status instead of appending. Never add a section per date, session, commit, or release.
+- Put choices future work must preserve in \`DECISIONS.md\`, a sentence or two each with the reason, never task completion, specifications, or test results.
+- Put facts later work relies on in \`reference/<subject>.md\`, or in the repository's contributor docs when it already documents architecture or contracts there. User-facing docs, such as the root README and \`docs/\`, change only as part of the product.
+- Keep exact run results in evidence files under the task's \`work/<task>/\`, not \`STATUS.md\` or \`TESTING.md\`.
 - Preserve user-added sections and notes.
 - Resolve structural errors in records required for the current work.
 - Keep a simple task in STATUS.md. For independent workstreams, replace Current batch and In progress with Active tasks containing record links and owners. Each task owns its next action.
-- Use optional work ledgers for substantial independently resumable outcomes, not one per agent, batch, or commit. Reuse existing trackers.
+- Use optional task ledgers in \`work/<task>.md\` for substantial independently resumable outcomes, not one per agent, batch, or commit. Reuse existing trackers. A ledger's \`Status:\` is exactly \`active\`, \`blocked\`, \`complete\`, or \`dropped\`.
+- When a task closes, move decisions later work must keep to \`DECISIONS.md\`, remove its link from \`STATUS.md\`, and move the ledger and its \`work/<task>/\` folder to \`archive/\`.
+- Commit, merge, rebase, or push only when the user asked for it or granted it in advance.
 - Give each writable record one owner and keep project-wide decisions in DECISIONS.md.
 - Apply user steering to affected acceptance checks and preserve compatible work.
 

@@ -20,7 +20,7 @@ Turn an underspecified project into an agreed, durable working contract before i
    - architecture, ownership, security, performance, and deployment constraints;
    - evidence required before a phase or project is called complete;
    - delivery and commit policy for autonomous work.
-4. Present concrete alternatives and a recommended default when the evidence supports one. Record only confirmed decisions. Keep unresolved choices visible rather than choosing silently.
+4. In each round, ask every question that can be answered now. Number them, and give each concrete alternatives and a recommended answer the user can accept with "yes". If the evidence does not support a recommendation, say so. Hold questions that depend on an open answer for the next round. Look up facts instead of asking for them. Record only confirmed decisions. Keep unresolved choices visible rather than choosing silently.
 5. Do not begin broad implementation until the goal, exclusions, first milestone, and acceptance evidence are settled. Small read-only probes or prototypes are allowed when they answer a decision question.
 
 ## Create the durable project state
@@ -37,9 +37,9 @@ The script creates missing files without overwriting existing content. Fill the 
 - `.agents/TESTING.md`: commands and evidence that prove progress;
 - `.agents/README.md`: fixed read order and maintenance rules;
 
-Preserve existing instructions and custom sections. Add missing standard sections instead of replacing the user's prose. Put factual product or subsystem documentation under the repository's documentation convention, usually `docs/`; keep planning and current work state under `.agents/`.
+Preserve existing instructions and custom sections. Add missing standard sections instead of replacing the user's prose. Inception's plans, research, and findings stay under `.agents/`, and project-continuity decides which record holds each fact. User-facing docs, such as the README and `docs/`, change only as part of the product.
 
-Use optional task ledgers for independently resumable outcomes, not one per agent or batch. Each task owns its acceptance evidence, dependencies, owner, and next action. Project status links those details instead of copying them. A task ledger may coexist with project records; work-ledger owns its template and lifecycle.
+Task ledgers are optional and coexist with these records. project-continuity owns when to create one, its template, and its lifecycle.
 
 ## Keep the records bounded
 
@@ -47,9 +47,12 @@ Use optional task ledgers for independently resumable outcomes, not one per agen
 - Replace stale status instead of appending daily entries.
 - Keep active or open choices future work must preserve in `DECISIONS.md`. Do
   not record task completion there.
-- Put stable discoveries and product facts in the smallest owning factual doc.
+- Put facts later work relies on in `.agents/reference/<subject>.md`, or in the
+  repository's contributor docs when it already documents architecture or
+  contracts there.
 - Keep commands and evidence rules in `TESTING.md`; put exact results in
-  contracts or evidence artifacts and only current failures in `STATUS.md`.
+  evidence files under the task's `.agents/work/<task>/` and only current
+  failures in `STATUS.md`.
 - Keep stable goals and phase definitions in `PLAN.md`; do not use it as a task diary.
 - Preserve user-added sections. If a standard file becomes hard to scan, shorten repeated prose before splitting it.
 
