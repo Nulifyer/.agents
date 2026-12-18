@@ -43,6 +43,8 @@ Start with the [Agent Skills specification](https://agentskills.io/specification
 
 Do not populate optional fields merely because a host accepts them. Unknown fields may be ignored, rejected by validation, or create a false impression that a policy is enforced.
 
+`tests/skill-metadata/frontmatter.test.ts` checks these fields with a strict YAML parser, and enforces the specification's limits: `name` at most 64 characters, `description` at most 1,024 characters with no `<` or `>`, and `compatibility` at most 500 characters. Some hosts repair malformed frontmatter and others reject the skill, so quote a description that contains `: ` or starts with a YAML indicator such as `[`, `{`, `*`, or `&`.
+
 ## Portability gate
 
 Before claiming a skill is portable:
@@ -96,9 +98,11 @@ Use the cheapest checks that support a new or changed compatibility claim. Reuse
 1. Run `skills-ref validate <skill-directory>` when the reference validator is available.
    If a host-bundled validator rejects a field that the current open specification defines, confirm the field against the current specification and report the validator mismatch. Do not silently delete useful portable metadata to satisfy a stale validator.
 2. Install or copy the exact distribution unit into a temporary clean location. Confirm its scripts do not depend on the source repository, undeclared packages, or sibling paths.
-3. In each claimed harness, confirm discovery, one intended activation, one nearby non-activation, explicit invocation when relevant, and the intended permission behavior.
+3. In each claimed harness, confirm discovery, intended activation and nearby non-activation as described in the Validate section of `SKILL.md`, explicit invocation when relevant, and the intended permission behavior.
 4. Exercise important scripts with their declared runtime and missing-dependency path. Confirm model-visible output excludes secrets or protected values when that is part of the contract.
 5. Record what was actually tested, separating package checks, discovery, manual walkthroughs, and executed behavior. Passing in one harness or with one underlying model does not establish support in another.
+
+Hosts differ widely in how often they load a skill without being asked. When a target host seldom does, fix it host-wide with a line in its global or repository instructions, then recheck near misses for false loads. Do not compensate by making individual descriptions more insistent.
 
 For the primary profile:
 
