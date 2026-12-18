@@ -1,6 +1,6 @@
 ---
 name: sqlgo
-description: Use when running or exporting SQL through sqlgo, querying its supported local files, or managing sqlgo connections, history, or SSH settings. Use shape skills when only value-free structure is needed.
+description: Use when running or exporting SQL through sqlgo, querying its supported local files, or managing sqlgo connections, history, or SSH settings. Use schema-peek when only value-free structure is needed.
 compatibility: Requires the sqlgo CLI. Database connections may also require network access, credentials, SSH configuration, or local drivers supported by sqlgo.
 ---
 
@@ -8,7 +8,7 @@ compatibility: Requires the sqlgo CLI. Database connections may also require net
 
 Use sqlgo's non-interactive verbs for agent work. A bare `sqlgo`, `sqlgo edit`, and `sqlgo open` without a query start the TUI.
 
-Use the `shape` skill's `database` or `data` domain instead when structure alone answers the task or protected values must stay out of model context.
+Use the `schema-peek` skill instead when structure alone answers the task or protected values must stay out of model context.
 
 Check the installed command before relying on remembered flags:
 

@@ -1,6 +1,6 @@
 ---
 name: sql-schema-explorer
-description: Use when building or refreshing a static HTML explorer, diagram, report, or layout of a SQL database schema or a repository's data model. Do not use for running queries or exporting data (sqlgo), value-free structure listings (shape), or Mermaid or image ERDs.
+description: Use when building or refreshing a static HTML explorer, diagram, report, or layout of a SQL database schema or a repository's data model. Do not use for running queries or exporting data (sqlgo), value-free structure listings (schema-peek), or Mermaid or image ERDs.
 compatibility: Requires Bun. Live extraction from SQL Server, PostgreSQL, MySQL, MariaDB, or SQLite requires the sqlgo CLI, plus a saved connection for the server engines. Other engines use a hand-filled schema JSON file.
 ---
 

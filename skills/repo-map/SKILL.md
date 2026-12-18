@@ -35,13 +35,13 @@ Generated output should lead back to its schema, template, generator, or source 
 | Repository state and root | `git status`, `git rev-parse` |
 | Files, manifests, and candidate paths | `rg --files` with narrow globs; include hidden configuration roots when relevant |
 | Exact text, keys, routes, or symbols | One `rg -n` search with related alternatives |
-| Unknown source owner | `shape` code match mode when available; otherwise targeted source search |
-| Known declaration or containing line | `shape` code symbol or line focus when available; otherwise a narrow source read |
-| Long Markdown or design document | `shape` document mode when available, then exact line ranges; otherwise heading search |
-| API, database, or dataset structure | The matching shape skill when available; otherwise declared metadata or bounded local inspection |
+| Unknown source owner | `code-symbol-search -m` when available; otherwise targeted source search |
+| Known declaration or containing line | `code-symbol-search -s` or `-l` when available; otherwise a narrow source read |
+| Long Markdown or design document | Markdown: heading search, then exact line ranges; PDF or Office: `doc-to-markdown --contents` |
+| API, database, or dataset structure | `schema-peek` when available; otherwise declared metadata or bounded local inspection |
 | Reason for an existing design or change | Targeted `git log` or `git blame` after current code is understood |
 
-Use shape output as navigation metadata, then read the returned source range before editing or making behavioral claims. Prefer exact ranges over whole files. Follow references only when they can change the target path or conclusion.
+Use `code-symbol-search` and `schema-peek` output as navigation metadata, then read the returned source range before editing or making behavioral claims. Prefer exact ranges over whole files. Follow references only when they can change the target path or conclusion.
 
 Batch independent read-only checks when the tool supports it. Keep each search bounded and widen it only when the current evidence leaves a specific question unanswered. Avoid recursive directory dumps, repeated one-term searches, and broad reads of vendored, dependency, cache, generated, or build-output trees.
 

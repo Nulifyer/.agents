@@ -42,8 +42,8 @@ status, timeouts and failed targets. Reuse a case only when its input identities
 and analysis settings still match. Poll long jobs and inspect their completion;
 an existing output directory does not establish a successful export.
 
-Use `shape`, when available, to identify format, container layers, names,
-sections, metadata, imports, exports, symbols and likely inspection points.
+Use `binary-peek`, when available, to identify format, container layers, names,
+sections, metadata, imports, exports, symbols, strings and likely inspection points.
 Otherwise use format-native structural readers such as `llvm-readobj` or
 `readelf` before recovering code. Stop when structure alone answers the request.
 

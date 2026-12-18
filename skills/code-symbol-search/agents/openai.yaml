@@ -1,0 +1,4 @@
+interface:
+  display_name: "Code Symbol Search"
+  short_description: "Outline code and find declarations with their line ranges"
+  default_prompt: "Use $code-symbol-search to outline this folder and find where the main logic is declared."

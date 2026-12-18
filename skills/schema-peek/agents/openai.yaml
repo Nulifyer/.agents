@@ -1,0 +1,4 @@
+interface:
+  display_name: "Schema Peek"
+  short_description: "Map value-free structure of data files, APIs and databases"
+  default_prompt: "Use $schema-peek to list this file's fields and types without values."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Binary Peek"
+  short_description: "List headers, sections, symbols, imports and strings of binaries"
+  default_prompt: "Use $binary-peek to show this binary's format, sections and imports."
