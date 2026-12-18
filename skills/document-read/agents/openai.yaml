@@ -1,4 +1,0 @@
-interface:
-  display_name: "Document Read"
-  short_description: "Extract text from PDFs, Office files, email, and media"
-  default_prompt: "Use $document-read to extract the text I need from this document."
