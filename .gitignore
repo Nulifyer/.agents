@@ -144,3 +144,6 @@ skills/karchy*
 skills/synced/
 skills/.trash/
 skills/.system/
+# dotnet build output from rebuilding the binary-peek .NET fixture
+/tests/binary-peek/fixtures/src/bin/
+/tests/binary-peek/fixtures/src/obj/
