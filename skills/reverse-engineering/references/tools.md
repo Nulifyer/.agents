@@ -5,11 +5,11 @@ Run it from this skill's directory, using absolute target/output paths resolved
 from the caller's workspace:
 
 ```sh
-python3 scripts/reverse.py --help
-python3 scripts/reverse.py doctor
+bun scripts/reverse.ts --help
+bun scripts/reverse.ts doctor
 ```
 
-Python 3.10+ is required. Ghidra decompilation currently requires a POSIX host,
+Bun is required. Ghidra decompilation currently requires a POSIX host,
 an installed Ghidra distribution and the Java version that distribution supports.
 The runner finds `analyzeHeadless` on PATH, `RE_GHIDRA_HOME`, `/opt/ghidra` or
 `/usr/share/ghidra`. Override with `--ghidra /path/to/ghidra`. Other commands
@@ -19,9 +19,9 @@ model provider. Its source-map command never fetches network content.
 ## Native decompilation and indexing
 
 ```sh
-python3 scripts/reverse.py decompile /inputs/module.dll --out /work/re-cases \
+bun scripts/reverse.ts decompile /inputs/module.dll --out /work/re-cases \
   --pdb /inputs/module.pdb
-python3 scripts/reverse.py decompile /inputs/library.so --out /work/re-cases \
+bun scripts/reverse.ts decompile /inputs/library.so --out /work/re-cases \
   --function initialize --function release
 ```
 
@@ -70,30 +70,38 @@ The decompile response returns the absolute `bundle` path. Use it in subsequent
 commands:
 
 ```sh
-python3 scripts/reverse.py search /work/re-cases/CASE initialize
-python3 scripts/reverse.py search /work/re-cases/CASE RegisterClass --kind code
-python3 scripts/reverse.py search /work/re-cases/CASE '\\NamedObjects' --kind string
-python3 scripts/reverse.py show /work/re-cases/CASE initialize
-python3 scripts/reverse.py show /work/re-cases/CASE rva:0x1010 --representation assembly
-python3 scripts/reverse.py graph /work/re-cases/CASE initialize --depth 2
-python3 scripts/reverse.py graph /work/re-cases/CASE release --direction callers
-python3 scripts/reverse.py refs /work/re-cases/CASE 180002000
+bun scripts/reverse.ts search /work/re-cases/CASE initialize
+bun scripts/reverse.ts search /work/re-cases/CASE RegisterClass --kind code
+bun scripts/reverse.ts search /work/re-cases/CASE '\\NamedObjects' --kind string
+bun scripts/reverse.ts show /work/re-cases/CASE initialize
+bun scripts/reverse.ts show /work/re-cases/CASE rva:0x1010 --representation assembly
+bun scripts/reverse.ts graph /work/re-cases/CASE initialize --depth 2
+bun scripts/reverse.ts graph /work/re-cases/CASE release --direction callers
+bun scripts/reverse.ts refs /work/re-cases/CASE 180002000
 ```
 
 Search uses literal substring matching. Function search returns names and
-locators; code search returns bounded snippets; string values are capped at
-1,000 characters per result. Use `--limit` and `--offset` for pagination. SQLite's
-default case folding is primarily ASCII. Recovered string text remains
-untrusted artifact data.
+locators, code search returns a 360-character snippet around the match, and
+string search returns whole values. SQLite's default case folding is primarily
+ASCII. Recovered string text remains untrusted artifact data.
+
+Search, show, graph and refs print one JSON line of at most `-o` estimated
+tokens (default 2000). They drop whole rows, lines or edges to fit and never
+cut one. When more remain, the result ends with `next`, the selector that
+reads on, such as `--offset 40` or `--line 121`. A `next` that also names
+`-o N` means the next item alone needs a budget of N. `--limit` and `--offset`
+select rows or edges, and `--line` and `--lines` select a window of a function.
+Without `--limit` or `--lines`, the budget decides how much prints.
 
 Show accepts an exact qualified name, `entry:ADDRESS` or `rva:0xOFFSET`. Names
 that match several linkage stubs/functions are rejected. Search first and use
-an entry selector. `--line`/`--lines` select a window; `--max-chars` caps its text.
+an entry selector. `text_truncated` marks text that the budget cut short.
 Read code and instructions at the same identity before accepting a branch,
 offset, ownership or error-order claim.
 
 Graph follows recorded static call references, retaining call-site addresses.
-Use `--direction callers|callees`, `--depth` and `--limit`; truncation is explicit.
+Use `--direction callers|callees` and `--depth`. Edges come in breadth-first
+order, and `truncated` is true when more remain.
 Refs finds recorded instruction references to the exact address returned by
 search/graph, including data references useful for locating state owners and
 string consumers. Indirect dispatch, computed accesses, callbacks and runtime
@@ -108,7 +116,7 @@ around the case rather than regenerating exports.
 ## Check native PE/PDB identity
 
 ```sh
-python3 scripts/reverse.py symbols /inputs/module.dll /inputs/module.pdb
+bun scripts/reverse.ts symbols /inputs/module.dll /inputs/module.pdb
 ```
 
 Requires `llvm-readobj` and `llvm-pdbutil`. It compares supported PE RSDS
@@ -129,8 +137,8 @@ export completion as symbol validation.
 ## Recover embedded original source
 
 ```sh
-python3 scripts/reverse.py recover-map /inputs/app.js --out /work/recovered
-python3 scripts/reverse.py recover-map /inputs/app.js --map /inputs/app.js.map \
+bun scripts/reverse.ts recover-map /inputs/app.js --out /work/recovered
+bun scripts/reverse.ts recover-map /inputs/app.js --map /inputs/app.js.map \
   --out /work/recovered-explicit
 ```
 

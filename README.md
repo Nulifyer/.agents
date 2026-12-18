@@ -90,8 +90,8 @@ Skills with code resolve their packages from the root `node_modules`, so keep
 them inside this repository.
 
 Other skills declare runtime and system-tool requirements in their `SKILL.md`
-and references. The reverse-engineering CLI requires Python 3.10+, with Ghidra,
-Java, or LLVM needed for the relevant native-analysis commands. Read its
+and references. The reverse-engineering CLI needs Ghidra,
+Java or LLVM only for the native-analysis commands that use them. Read its
 [tool requirements](skills/reverse-engineering/references/tools.md) before use.
 The root setup script does not install these tools.
 

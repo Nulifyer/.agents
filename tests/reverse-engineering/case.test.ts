@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync, copyFileSync, mkdirSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync, copyFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const source = resolve("skills/reverse-engineering/scripts/case.py");
+const scripts = resolve("skills/reverse-engineering/scripts");
+const source = join(scripts, "case.ts");
 const roots: string[] = [];
 
 afterEach(() => {
@@ -20,7 +21,7 @@ function workspace() {
 }
 
 function run(script: string, args: string[]) {
-  const result = Bun.spawnSync(["python3", "-B", script, ...args]);
+  const result = Bun.spawnSync(["bun", script, ...args]);
   return { code: result.exitCode, out: result.stdout.toString(), err: result.stderr.toString() };
 }
 
@@ -33,8 +34,9 @@ describe("reverse-engineering case public CLI", () => {
     const { root, artifact, record } = workspace();
     const install = join(root, "installed");
     mkdirSync(install);
-    const script = join(install, "case.py");
+    const script = join(install, "case.ts");
     copyFileSync(source, script);
+    cpSync(join(scripts, "lib"), join(install, "lib"), { recursive: true });
     expect(initialize(script, record, artifact).code).toBe(0);
     expect(run(script, ["check", record]).code).toBe(0);
     expect(readFileSync(artifact, "utf8")).toBe("original bytes");

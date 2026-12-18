@@ -2,8 +2,10 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { estimateTokens } from "../../lib/tokens.ts";
 
 const source = resolve("skills/reverse-engineering");
+const sharedLib = resolve("lib");
 let root: string;
 let script: string;
 let dll: string;
@@ -16,7 +18,7 @@ function command(args: string[]) {
 }
 
 function cli(args: string[]) {
-  return command(["python3", "-B", script, ...args]);
+  return command(["bun", script, ...args]);
 }
 
 function requireSuccess(args: string[]) {
@@ -28,9 +30,12 @@ const nativeAvailable = existsSync("/opt/ghidra/support/analyzeHeadless") && com
 
 beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), "re-tools-"));
-  const installed = join(root, "installed skill ü");
+  // The scripts import the repository's lib/ by relative path, so the copy keeps that layout.
+  const repository = join(root, "installed skill ü");
+  const installed = join(repository, "skills/reverse-engineering");
   cpSync(source, installed, { recursive: true });
-  script = join(installed, "scripts/reverse.py");
+  cpSync(sharedLib, join(repository, "lib"), { recursive: true });
+  script = join(installed, "scripts/reverse.ts");
   if (nativeAvailable) {
     const c = join(root, "sample.c");
     writeFileSync(c, "__declspec(dllexport) int inner(int x) { return x + 7; }\n__declspec(dllexport) int outer(int x) { return inner(x) * 3; }\n");
@@ -91,7 +96,9 @@ describe("reverse-engineering tools public CLI", () => {
     expect(show.text).toContain("* 3");
     const assembly = JSON.parse(cli(["show", peBundle, `entry:${show.entry}`, "--representation", "assembly"]).out);
     expect(assembly.text.toLowerCase()).toContain("call");
-    expect(JSON.parse(cli(["show", peBundle, `rva:${show.rva}`, "--max-chars", "10"]).out).text_truncated).toBe(true);
+    const whole = cli(["show", peBundle, `rva:${show.rva}`, "-o", "100000"]).out.trim();
+    expect(JSON.parse(whole).text_truncated).toBeUndefined();
+    expect(JSON.parse(cli(["show", peBundle, `rva:${show.rva}`, "-o", String(estimateTokens(whole) - 1)]).out).text_truncated).toBe(true);
     const graph = JSON.parse(cli(["graph", peBundle, "outer"]).out);
     expect(graph.edges.some((edge: { callee_name: string }) => edge.callee_name === "inner")).toBe(true);
     const inner = graph.edges.find((edge: { callee_name: string }) => edge.callee_name === "inner");
@@ -104,7 +111,7 @@ describe("reverse-engineering tools public CLI", () => {
     const manifestPath = join(peBundle, "manifest.json");
     const originalManifest = readFileSync(manifestPath, "utf8");
     const manifest = JSON.parse(originalManifest);
-    expect(manifest.identity.scripts["native.py"]).toHaveLength(64);
+    expect(manifest.identity.scripts["lib/native.ts"]).toHaveLength(64);
     const project = manifest.command[1];
     const log = readFileSync(join(peBundle, "headless.log"), "utf8");
     expect(log).toContain(`${project}/config`);

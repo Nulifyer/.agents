@@ -52,19 +52,19 @@
 
 ## Optional case utility
 
-Run `python3 scripts/case.py --help` from this skill's directory. It uses only
-the Python standard library, reads tracked files, and writes only the specified
+Run `bun scripts/case.ts --help` from this skill's directory. It needs only
+Bun, reads tracked files, and writes only the specified
 case JSON. It does not execute artifacts, fetch symbols or install tools.
 Create the output directory first. Use an existing project record/tool when it
 already supplies these checks.
 
 ```sh
-python3 scripts/case.py init /work/case.json /inputs/component.dll \
+bun scripts/case.ts init /work/case.json /inputs/component.dll \
   --mode rebuild --question 'Which lower contract blocks initialization?' \
   --scope 'Pinned x64 startup caller' --stop 'Identify and validate one owner'
-python3 scripts/case.py track /work/case.json /work/listing.txt \
+bun scripts/case.ts track /work/case.json /work/listing.txt \
   --id listing --role trace --origin 'Tool version and settings recorded in case'
-python3 scripts/case.py check /work/case.json
+bun scripts/case.ts check /work/case.json
 ```
 
 `track` refuses duplicate IDs or a case whose existing inputs changed. Preserve
