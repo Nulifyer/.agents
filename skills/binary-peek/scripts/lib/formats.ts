@@ -14,10 +14,6 @@ export type Model = {
   incomplete?: boolean;
 };
 
-const MAX_TABLE = 100_000;
-/** PE imports read at most this many thunks in all, so a crafted table cannot run for minutes. */
-const MAX_IMPORTS = 100_000;
-
 /** A read past the end of the file. Parsers keep what they read before it and mark the model incomplete. */
 class TruncatedError extends Error {}
 
@@ -141,8 +137,7 @@ function coffSymbols(bytes: Buffer, table: number, count: number, sections: Coff
   if (!table || !count) return [];
   const strings = table + count * 18;
   const lines: string[] = [];
-  if (count > MAX_TABLE) state.incomplete = true;
-  for (let index = 0; index < Math.min(count, MAX_TABLE); index++) {
+  for (let index = 0; index < count; index++) {
     const base = table + index * 18;
     if (base + 18 > bytes.length) {
       state.incomplete = true;
@@ -173,10 +168,10 @@ function peModel(bytes: Buffer): Model {
   const optional = coff + 20;
   requireRange(bytes, optional, optionalSize, "PE optional header");
   const pe32Plus = optionalSize >= 2 && u16(bytes, optional) === 0x20b;
-  const state: State = { incomplete: sectionCount > 512 };
+  const state: State = { incomplete: false };
   const sections: CoffSection[] = [];
   partial(state, () => {
-    for (let index = 0; index < Math.min(sectionCount, 512); index++) {
+    for (let index = 0; index < sectionCount; index++) {
       const offset = optional + optionalSize + index * 40;
       requireRange(bytes, offset, 40, "PE section table");
       sections.push({
@@ -212,9 +207,8 @@ function peModel(bytes: Buffer): Model {
   // One `library!function` line per import, so -m and [more] work per function.
   const imports: string[] = [];
   const importTable = directory(1);
-  let thunkReads = 0;
   partial(state, () => {
-    for (let index = 0; importTable !== undefined && index < 4096; index++) {
+    for (let index = 0; importTable !== undefined; index++) {
       const descriptor = importTable + index * 20;
       requireRange(bytes, descriptor, 20, "PE import table");
       const lookup = u32(bytes, descriptor) || u32(bytes, descriptor + 16);
@@ -225,10 +219,6 @@ function peModel(bytes: Buffer): Model {
       const width = pe32Plus ? 8 : 4;
       let functions = 0;
       for (let slot = 0; thunks !== undefined; slot++) {
-        if (++thunkReads > MAX_IMPORTS) {
-          state.incomplete = true;
-          return;
-        }
         const at = thunks + slot * width;
         requireRange(bytes, at, width, "PE import thunks");
         const high = pe32Plus ? u32(bytes, at + 4) : u32(bytes, at);
@@ -250,7 +240,7 @@ function peModel(bytes: Buffer): Model {
     const nameTable = fileOffset(u32(bytes, exportTable + 32));
     const ordinals = fileOffset(u32(bytes, exportTable + 36));
     const base = u32(bytes, exportTable + 16);
-    for (let index = 0; nameTable !== undefined && index < Math.min(names, MAX_TABLE); index++) {
+    for (let index = 0; nameTable !== undefined && index < names; index++) {
       requireRange(bytes, nameTable + index * 4, 4, "PE export names");
       const ordinal = ordinals !== undefined && ordinals + index * 2 + 2 <= bytes.length ? u16(bytes, ordinals + index * 2) + base : undefined;
       exports.push(`${cString(bytes, fileOffset(u32(bytes, nameTable + index * 4)) ?? -1, 256)}${ordinal === undefined ? "" : ` #${ordinal}`}`);
@@ -282,10 +272,10 @@ function coffModel(bytes: Buffer): Model {
   const symbolTable = u32(bytes, 8);
   const symbolCount = u32(bytes, 12);
   const strings = symbolTable + symbolCount * 18;
-  const state: State = { incomplete: sectionCount > 512 };
+  const state: State = { incomplete: false };
   const sections: CoffSection[] = [];
   partial(state, () => {
-    for (let index = 0; index < Math.min(sectionCount, 512); index++) {
+    for (let index = 0; index < sectionCount; index++) {
       const offset = 20 + u16(bytes, 16) + index * 40;
       requireRange(bytes, offset, 40, "COFF section table");
       const short = cString(bytes, offset, 8);
@@ -349,10 +339,10 @@ function elfModel(bytes: Buffer): Model {
   const stringIndex = u16(bytes, wide ? 62 : 50, little);
 
   type Section = { nameOffset: number; type: number; address: number; offset: number; size: number; link: number; entrySize: number };
-  const state: State = { incomplete: sectionCount > 4096 };
+  const state: State = { incomplete: false };
   const sections: Section[] = [];
   partial(state, () => {
-    for (let index = 0; index < Math.min(sectionCount, 4096); index++) {
+    for (let index = 0; index < sectionCount; index++) {
       const base = sectionOffset + index * sectionEntrySize;
       requireRange(bytes, base, Math.max(sectionEntrySize, wide ? 64 : 40), "ELF section header");
       sections.push({
@@ -376,8 +366,7 @@ function elfModel(bytes: Buffer): Model {
     const result: Array<{ name: string; type: string; bind: string; section: string; value: number; size: number; defined: boolean }> = [];
     partial(state, () => {
       const count = Math.floor(table.size / size);
-      if (count > MAX_TABLE) state.incomplete = true;
-      for (let index = 1; index < Math.min(count, MAX_TABLE); index++) {
+      for (let index = 1; index < count; index++) {
         const base = table.offset + index * size;
         if (base + size > bytes.length) {
           state.incomplete = true;
@@ -410,7 +399,7 @@ function elfModel(bytes: Buffer): Model {
   if (dynamic) {
     const strings = sections[dynamic.link];
     const size = wide ? 16 : 8;
-    for (let index = 0; index < Math.min(Math.floor(dynamic.size / size), 4096); index++) {
+    for (let index = 0; index < Math.floor(dynamic.size / size); index++) {
       const base = dynamic.offset + index * size;
       if (base + size > bytes.length) {
         state.incomplete = true;
@@ -427,7 +416,7 @@ function elfModel(bytes: Buffer): Model {
 
   const segments: string[] = [];
   partial(state, () => {
-    for (let index = 0; index < Math.min(programCount, 4096); index++) {
+    for (let index = 0; index < programCount; index++) {
       const base = programOffset + index * programEntrySize;
       requireRange(bytes, base, Math.max(programEntrySize, wide ? 56 : 32), "ELF program header");
       const segmentType = u32(bytes, base, little);
@@ -489,10 +478,6 @@ function archiveModel(bytes: Buffer): Model {
       state.incomplete = bytes.subarray(offset).some((byte) => byte !== 0x0a);
       break;
     }
-    if (members.length >= MAX_TABLE) {
-      state.incomplete = true;
-      break;
-    }
     const rawName = bytes.toString("latin1", offset, offset + 16).trim();
     const size = Number(bytes.toString("latin1", offset + 48, offset + 58).trim());
     if (!Number.isSafeInteger(size) || size < 0) throw new Error(`Invalid archive member size at ${hex(offset)}; --hex ${hex(offset)}:60 shows the header`);
@@ -507,7 +492,7 @@ function archiveModel(bytes: Buffer): Model {
         const count = available < width ? 0 : width === 4 ? bytes.readUInt32BE(data) : Number(bytes.readBigUInt64BE(data));
         let cursor = data + width + count * width;
         if (available < width || cursor > data + available) state.incomplete = true;
-        for (let index = 0; index < Math.min(count, MAX_TABLE) && cursor < data + available; index++) {
+        for (let index = 0; index < count && cursor < data + available; index++) {
           const end = bytes.indexOf(0, cursor);
           const stop = end < 0 || end > data + available ? data + available : end;
           symbols.push(printable(bytes.toString("utf8", cursor, stop), 512));
@@ -561,7 +546,7 @@ function wasmModel(bytes: Buffer): Model {
   const state: State = { incomplete: false };
   let offset = 8;
   partial(state, () => {
-    while (offset < bytes.length && sections.length < 4096) {
+    while (offset < bytes.length) {
       const id = bytes[offset++] as number;
       const size = leb(bytes, offset);
       const start = size.next;
@@ -571,7 +556,7 @@ function wasmModel(bytes: Buffer): Model {
       if (id === 2 || id === 7) {
         const count = leb(bytes, start);
         let cursor = count.next;
-        for (let index = 0; index < Math.min(count.value, MAX_TABLE); index++) {
+        for (let index = 0; index < count.value; index++) {
           if (id === 2) {
             const module = wasmName(bytes, cursor);
             const field = wasmName(bytes, module.next);

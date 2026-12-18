@@ -155,13 +155,10 @@ describe("imports and heads", () => {
     expect(await main([path, "--imports", "-m", "!Function149$"])).toBe("pe pe32+ x86-64 dll console entry=0x0\nKERNEL32.dll!Function149");
   });
 
-  test("a crafted import table stops at the thunk cap with [incomplete]", async () => {
-    const started = performance.now();
-    const model = parse(peWithImports(Array.from({ length: 32_768 }, () => "F"), 4096), "pe");
-    expect(performance.now() - started).toBeLessThan(5_000);
-    expect(model.imports?.length).toBeGreaterThan(90_000);
-    expect(model.imports?.length).toBeLessThanOrEqual(100_000);
-    expect(model.incomplete).toBe(true);
+  test("an import table of any size is read whole", () => {
+    const model = parse(peWithImports(Array.from({ length: 60_000 }, () => "F"), 2), "pe");
+    expect(model.imports?.length).toBe(120_000);
+    expect(model.incomplete).toBe(false);
   });
 
   test("the ELF head counts needed libraries and fits -o; --imports names them", async () => {
