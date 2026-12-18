@@ -32,6 +32,8 @@ Do not assume every improvement should become a skill. Classify each candidate a
 - Add or repair a script or tool when deterministic automation solves the failure better than instructions.
 - Make no change when evidence is weak, the case is isolated, or existing behavior is adequate.
 
+When recommending a script, name a past episode it would have handled. When a script would replace instructions in a skill, list the text to remove.
+
 Compare names and descriptions of nearby skills before recommending a new one. Read full skill bodies only for plausible owners. Avoid candidates that differ only in wording while sharing the same trigger and workflow.
 
 ## Produce a candidate brief
