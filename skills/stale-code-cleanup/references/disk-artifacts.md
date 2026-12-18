@@ -23,9 +23,14 @@ location or teardown within the task's scope so the leak does not recur.
 Resolve and inspect targets before removing them. Never aim recursive cleanup
 at a workspace root, home directory, unresolved variable, broad glob, shared
 cache, container store, or volume. Preserve untracked files whose owner or
-purpose is uncertain. Stop processes that still own an artifact before deleting
-it. Prefer a recoverable move when source control does not protect the data and
-immediate deletion is unnecessary.
+purpose is uncertain. Prefer a recoverable move when source control does not
+protect the data and immediate deletion is unnecessary.
+
+Before deleting an artifact, stop the processes that still use it, but only
+those this task started. Identify each by the handle recorded at launch, such as
+a task ID, container name, or PID, and check a PID's command line first because
+PIDs are reused. Never select them by port, process name, or pattern. If another
+owner's process holds the artifact, leave both in place and report it.
 
 Artifacts created inside the current task's bounded workspace may be cleaned up
 as part of that task. Ask before deleting shared caches, external resources,
