@@ -61,6 +61,9 @@ synonyms, or rhythmic variation that makes technical meaning less stable.
 4. Read the result as a new reader. Remove ambiguous pronouns, missing actors,
    hidden conditions, inconsistent terms, and sentences that require a second
    reading.
+5. When asked to check that a document works for its readers and delegation is
+   available, give a fresh agent only the document and 5 to 10 questions its
+   readers would ask, then fix what it gets wrong.
 
 Examples:
 
