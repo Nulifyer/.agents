@@ -41,7 +41,7 @@ Scope: files, subsystem, data, or question owned by this worker
 Starting state: repository, revision, and required uncommitted inputs
 Known facts: verified facts with paths or other evidence pointers
 Constraints: user choices, permissions, exclusions, and invariants
-Inputs: required files, artifacts, commands, skills, or work-ledger sections
+Inputs: required files, artifacts, commands, skills, or task-ledger sections
 Verification: checks the worker should run or evidence it should collect
 Return: findings, changes, evidence, uncertainty, and blockers
 Stop when: completion condition or reason to escalate
@@ -68,6 +68,10 @@ A "nothing found" result or a summary of output the parent will not read is not 
 A precise packet lowers the tier a task needs. When a host agent type fits the job, such as a read-only search agent, use it within its stated limits. Leave its model unset only when the type's definition names one; otherwise choose by the tiers above.
 
 When a cheaper worker fails for lack of capability despite an exact packet, retry once a tier higher, never above your own, or do the work locally.
+
+## Have your own change reviewed
+
+When the user asks for another agent or model to review a change you own, once or until it is clean, read [the review loop](references/review-loop.md) before briefing the reviewer. It sets the brief, severities, round limit, and stop conditions.
 
 ## Keep internal handoffs dense
 
