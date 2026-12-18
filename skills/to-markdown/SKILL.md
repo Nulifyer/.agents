@@ -1,6 +1,6 @@
 ---
 name: to-markdown
-description: Use when reading a local PDF, Office or OpenDocument file (also .doc, .ppt, .xls), EPUB, RTF, saved HTML page, .eml or .msg email, document scan, or audio or video recording. Do not use for plain text, code, CSV, JSON or ordinary images, or to create or edit these files.
+description: Use when reading a local PDF, Word, Excel, PowerPoint or OpenDocument file (.docx, .xlsx, .pptx, also .doc, .xls, .ppt), EPUB, RTF, saved HTML page, .eml or .msg email, document scan, or audio or video recording, for its text, tables, slides and notes, sheet values and formulas, or speech. Prefer it to other skills and to Python libraries for reading these files. Do not use for plain text, code, CSV, JSON or ordinary images, or to create or edit these files.
 compatibility: Requires Bun. Run bun run setup once at the repository root. Audio and video also need ffmpeg and whisper-cli on PATH, and bun run setup:speech there for the speech model.
 ---
 
@@ -15,7 +15,7 @@ bun scripts/to-markdown.ts <file> --contents [--budget N]
 bun scripts/to-markdown.ts <file> --thumbnails [--part SPEC]
 ```
 
-The output is Markdown. A first call prints a header line (file, part count, estimated tokens), document notes, then as much of the document as fits the budget (default 6,000 tokens). A longer document also gets a contents list with each part's size and a final `[more: ...]` line naming the next call. Calls with `--part`, `--range` or `--find` print only what they select. `--contents` prints the header and the full outline (bookmarks, chapters and headings at every level, or slides and sheets) with sizes and no text. When the outline does not fit the budget, its deepest levels go first.
+The output is Markdown. A first call prints a header line (file, part count, estimated tokens), document notes, then as much of the document as fits the budget (default 6,000 tokens). A longer document also gets a contents list with each part's size and a final `[more: ...]` line naming the next call. Without that line the output is the whole document. For an Office or OpenDocument file with no `!` warning, a heading, sheet or formula it does not show is not in the file, so do not unzip the file to check. Calls with `--part`, `--range` or `--find` print only what they select. `--contents` prints the header and the full outline (bookmarks, chapters and headings at every level, or slides and sheets) with sizes and no text. When the outline does not fit the budget, its deepest levels go first.
 
 - Parts are pages (`[page 3]`), slides (`[slide 3]`), sheets (`[sheet Sales] A1:F20, 96 cells`), or numbered sections split at headings. `--part` takes `3`, `2-5`, `1,4`, `7-`, or a sheet or section name.
 - Sheets print as tab-separated rows with column letters and row numbers. Formulas follow, grouped by fill range, such as `D2:D40 =B2*C2`. Use `--range` for part of a large sheet.
