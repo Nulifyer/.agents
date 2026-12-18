@@ -15,7 +15,7 @@
     "@tesseract.js-data/eng": "1.0.0",
     "mupdf": "1.28.6",
     "tesseract.js": "7.0.0",
-    "tree-sitter-wasm": "1.1.4",
+    "tree-sitter-wasm": "2.0.5",
     "web-tree-sitter": "0.27.3"
   },
   "devDependencies": {

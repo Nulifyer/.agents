@@ -104,7 +104,6 @@ export const double = (value: number): number => value * 2;
       ["sample.sol", "contract Box { function run() public returns (uint) { return 1; } }", "solidity", " fn run"],
       ["sample.swift", "struct Box { func run() -> Int { 1 } }", "swift", " fn run"],
       ["sample.zig", "const Box = struct { pub fn run() void {} };", "zig", " fn run"],
-      ["sample.sv", "module counter; function int run(); run = 1; endfunction endmodule", "systemverilog", " fn run"],
     ] as const;
 
     for (const [path, source, language, expected] of cases) {
@@ -769,7 +768,6 @@ class Permissions {
         "@interface Worker : NSObject\n- (void)runWithName:(NSString *)name count:(NSInteger)count;\n@end",
         "fn runWithName(name,count)",
       ],
-      ["worker.sv", "function int run(input int value, string name); endfunction", "fn run(value,name)"],
     ] as const;
 
     for (const [path, source, expected] of cases) {

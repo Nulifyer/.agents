@@ -542,7 +542,6 @@ function leadingDoc(item: SyntaxNode, language: string, source: string): string 
     scala: /^\s*\/\/\/\s?/,
     solidity: /^\s*\/\/\/\s?/,
     swift: /^\s*\/\/\/\s?/,
-    systemverilog: /^\s*\/\/\/\s?/,
     typescript: /^\s*\/\/\/\s?/,
     tsx: /^\s*\/\/\/\s?/,
   };

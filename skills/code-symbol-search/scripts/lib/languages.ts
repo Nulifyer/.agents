@@ -400,26 +400,6 @@ export const LANGUAGE_SPECS: LanguageSpec[] = [
 `,
   },
   {
-    id: "systemverilog",
-    extensions: [".sv", ".svh", ".v", ".vh"],
-    query: `
-(module_declaration) @module
-(interface_declaration) @interface
-(program_declaration) @module
-(package_declaration) @module
-(class_declaration) @class
-(interface_class_declaration) @interface
-(function_declaration) @function
-(task_declaration) @function
-(class_constructor_declaration) @constructor
-(property_declaration) @property
-(sequence_declaration) @property
-(covergroup_declaration) @section
-(type_declaration) @type
-(text_macro_definition) @macro
-`,
-  },
-  {
     id: "razor",
     extensions: [".razor", ".cshtml"],
     query: `
