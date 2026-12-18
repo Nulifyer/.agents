@@ -3,6 +3,7 @@
 import { open, stat } from "node:fs/promises";
 import { peekApi } from "./adapters/api.ts";
 import { peekData } from "./adapters/data.ts";
+import { peekSql } from "./adapters/sql.ts";
 import { type DatabaseTarget, isServerUrl, PASSWORD_QUERY_KEYS, peekDatabase } from "./adapters/database.ts";
 import {
   type Access,
@@ -21,10 +22,10 @@ import { selectPath } from "./lib/select.ts";
 const USAGE = `Usage: schema-peek <file|database-url-without-password> [options]
        schema-peek - <name.ext> [options]   (input on stdin)
        schema-peek --url-env VAR | --conn NAME [-s <table>]   (database server)
---as data|api|database|<data format>  when the name does not tell
+--as data|api|database|sql|<data format>  when the name does not tell (sql: a schema file or dump)
 --url-env VAR    postgres://, mysql://, mariadb:// or sqlserver:// URL from an environment variable
 --conn NAME      saved sqlgo connection (needs sqlgo)
--s <table|path>  a database table or view, or the part of a file to describe: its printed names
+-s <table|path>  a table or view of a database or SQL file, or the part of a file to describe: its printed names
                  joined with dots, such as orders.sku. Quote a name with a dot: "v1.2".GET
 --no-header      CSV or TSV without a header row
 --names show|hash|omit  --access declared|metadata|observed  -o <tokens> (default ${DEFAULT_OUTPUT_TOKENS})`;
@@ -131,12 +132,13 @@ export async function main(args = process.argv.slice(2)): Promise<string> {
   let result: PeekResult;
   if (route.domain === "data") result = await peekData(cli.target, cli.virtualName, route.format, cli.header, cli.options);
   else if (route.domain === "api") result = await peekApi(cli.target, cli.virtualName, cli.options);
+  else if (route.domain === "sql") result = await peekSql(cli.target, cli.virtualName, cli.select, cli.options);
   else {
     if (cli.target === "-") throw new Error("Databases cannot be read from stdin");
     const target = cli.server ?? (isServerUrl(cli.target) ? { url: cli.target } : { file: cli.target });
     result = await peekDatabase(target, cli.select, cli.options);
   }
-  if (cli.select !== undefined && route.domain !== "database") result = selectPath(result, cli.select, cli.options);
+  if (cli.select !== undefined && route.domain !== "database" && route.domain !== "sql") result = selectPath(result, cli.select, cli.options);
   return renderPeek(result, cli.options);
 }
 

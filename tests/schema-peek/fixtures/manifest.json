@@ -18,6 +18,60 @@
       "sha256": "598136cb904e17e8eeead51ae33dd8d401fdff455d2d74f3869c4aa5f2742266",
       "license": "Apache-2.0",
       "purpose": "OpenAPI path, operation, response, media-type, and schema metadata"
+    },
+    {
+      "path": "upstream/alltypes_plain.parquet.b64",
+      "decodedName": "alltypes_plain.parquet",
+      "source": "https://github.com/apache/parquet-testing/blob/dd09f3582a7aa86ad6cc6d8445972c845b7b9698/data/alltypes_plain.parquet",
+      "revision": "dd09f3582a7aa86ad6cc6d8445972c845b7b9698",
+      "sha256": "12a618d20a59ee0967fef45e7ec1ff6d451e724838edc1bbeac780ca15e8fcc4",
+      "license": "Apache-2.0",
+      "purpose": "Flat Parquet schema written by Impala, with converted types and INT96"
+    },
+    {
+      "path": "upstream/nested_lists.snappy.parquet.b64",
+      "decodedName": "nested_lists.snappy.parquet",
+      "source": "https://github.com/apache/parquet-testing/blob/dd09f3582a7aa86ad6cc6d8445972c845b7b9698/data/nested_lists.snappy.parquet",
+      "revision": "dd09f3582a7aa86ad6cc6d8445972c845b7b9698",
+      "sha256": "2cb2cc0564486a28550429a8b6d0907bbb41e138546797bc91a4ebd850edd5a5",
+      "license": "Apache-2.0",
+      "purpose": "Parquet three-level LIST groups nested three deep, written by parquet-mr"
+    },
+    {
+      "path": "upstream/nested_maps.snappy.parquet.b64",
+      "decodedName": "nested_maps.snappy.parquet",
+      "source": "https://github.com/apache/parquet-testing/blob/dd09f3582a7aa86ad6cc6d8445972c845b7b9698/data/nested_maps.snappy.parquet",
+      "revision": "dd09f3582a7aa86ad6cc6d8445972c845b7b9698",
+      "sha256": "db1a493003a7dcd2011bf89e460fed007903fcdeb58f53df29387b4e908e2a6d",
+      "license": "Apache-2.0",
+      "purpose": "Parquet MAP groups nested in a map, written by parquet-mr"
+    },
+    {
+      "path": "upstream/list_columns.parquet.b64",
+      "decodedName": "list_columns.parquet",
+      "source": "https://github.com/apache/parquet-testing/blob/dd09f3582a7aa86ad6cc6d8445972c845b7b9698/data/list_columns.parquet",
+      "revision": "dd09f3582a7aa86ad6cc6d8445972c845b7b9698",
+      "sha256": "5988ab91b6cb7efa7bf6a77f789b40929212280519be6c9daad56e01d5ceb218",
+      "license": "Apache-2.0",
+      "purpose": "Parquet LIST columns and key-value metadata keys, written by parquet-cpp"
+    },
+    {
+      "path": "upstream/encrypt_columns_and_footer.parquet.encrypted.b64",
+      "decodedName": "encrypt_columns_and_footer.parquet.encrypted",
+      "source": "https://github.com/apache/parquet-testing/blob/dd09f3582a7aa86ad6cc6d8445972c845b7b9698/data/encrypt_columns_and_footer.parquet.encrypted",
+      "revision": "dd09f3582a7aa86ad6cc6d8445972c845b7b9698",
+      "sha256": "fc99c013e3e7c7aaa79ea6c9a4f70b80a2245d2fb8e67feac27eb593403c02db",
+      "license": "Apache-2.0",
+      "purpose": "Parquet file whose footer is encrypted (PARE magic)"
+    },
+    {
+      "path": "upstream/encrypt_columns_plaintext_footer.parquet.encrypted.b64",
+      "decodedName": "encrypt_columns_plaintext_footer.parquet.encrypted",
+      "source": "https://github.com/apache/parquet-testing/blob/dd09f3582a7aa86ad6cc6d8445972c845b7b9698/data/encrypt_columns_plaintext_footer.parquet.encrypted",
+      "revision": "dd09f3582a7aa86ad6cc6d8445972c845b7b9698",
+      "sha256": "81c55445badc672251616ce3b57663b65a6fa45990c029a72fef3d247f0e0eeb",
+      "license": "Apache-2.0",
+      "purpose": "Parquet plaintext footer with encrypted columns and logical types"
     }
   ]
 }

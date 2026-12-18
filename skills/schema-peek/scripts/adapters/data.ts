@@ -1,6 +1,7 @@
 import { basename, extname, posix } from "node:path";
 import { openZip } from "../../../../lib/zip.ts";
 import { attr, kids, parseXml } from "../../../../lib/xml.ts";
+import { peekParquet } from "./parquet.ts";
 import {
   decodeText,
   lineFinder,
@@ -13,7 +14,7 @@ import {
   type RenderOptions,
 } from "../lib/core.ts";
 
-export const DATA_FORMATS = ["json", "jsonl", "yaml", "xml", "csv", "tsv", "env", "xlsx"] as const;
+export const DATA_FORMATS = ["json", "jsonl", "yaml", "xml", "csv", "tsv", "env", "xlsx", "parquet"] as const;
 export type DataFormat = (typeof DATA_FORMATS)[number];
 
 export function dataFormatFor(name: string): DataFormat | undefined {
@@ -385,7 +386,8 @@ export async function peekData(
 ): Promise<PeekResult> {
   const name = path === "-" ? virtualName : path;
   const resolved = format ?? (name ? dataFormatFor(name) : undefined);
-  if (!resolved) throw new Error(`Unknown data format for ${name ?? "stdin"}; pass --as json|jsonl|yaml|xml|csv|tsv|env|xlsx`);
+  if (!resolved) throw new Error(`Unknown data format for ${name ?? "stdin"}; pass --as ${DATA_FORMATS.join("|")}`);
+  if (resolved === "parquet") return peekParquet(path, virtualName, options);
   requireAccess(options, resolved === "xlsx" ? "metadata" : "observed", resolved);
   const target = await readTarget(path, virtualName);
   if (resolved === "xlsx") return xlsxResult(target.bytes);

@@ -21,11 +21,12 @@
 | CSV, TSV | a column |
 | .env | a key |
 | XLSX | a sheet, then a table, then a column |
+| Parquet | a column, then the fields of its groups, such as `tags.list.element` |
 | OpenAPI | a path such as `/users/{id}`, then a method or operationId, then a parameter, `body` or response. Or `schemas`, then a schema and its properties |
 | JSON Schema | `schema` or `defs`, then properties |
 | GraphQL | a type, input, interface or enum, then a field |
 | Protobuf | a message, enum or service, then nested messages, oneofs, fields and rpcs |
-| Database | `-s` names a table or view, not a path |
+| Database, SQL file | `-s` names a table or view, not a path. A SQL file also takes `schema.table` |
 
 ## When a name does not match
 

@@ -66,8 +66,8 @@ export function pointerFor(name: string, header: Uint8Array): string {
   if (magic.startsWith("%PDF") || [".pdf", ".docx", ".doc", ".pptx", ".ppt", ".xls", ".odt", ".odp", ".ods", ".epub", ".rtf", ".eml", ".msg"].includes(extension)) {
     return "document: use the to-markdown skill (--contents lists its outline)";
   }
-  if ([".csv", ".tsv", ".jsonl", ".ndjson", ".xml", ".xlsx", ".sqlite", ".sqlite3", ".db", ".graphql", ".gql", ".proto"].includes(extension) || basename(name).startsWith(".env")) {
-    return "data, contract or database: use the schema-peek skill";
+  if ([".csv", ".tsv", ".jsonl", ".ndjson", ".xml", ".xlsx", ".parquet", ".sqlite", ".sqlite3", ".db", ".sql", ".ddl", ".graphql", ".gql", ".proto"].includes(extension) || basename(name).startsWith(".env") || magic.startsWith("PAR1")) {
+    return "data, contract, SQL schema or database: use the schema-peek skill";
   }
   if ([".md", ".mdx", ".markdown"].includes(extension)) return `Markdown: list headings with rg -n '^#{1,6} ' ${basename(name)}`;
   if ([".png", ".jpg", ".jpeg", ".gif", ".bmp", ".tif", ".tiff", ".webp", ".heic"].includes(extension)) {

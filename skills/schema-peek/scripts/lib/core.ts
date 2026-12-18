@@ -76,6 +76,13 @@ const PUBLIC_TYPE_WORDS = new Set([
   "null", "number", "numeric", "object", "precision", "real", "record", "ref", "serial", "set", "short", "smallint",
   "smallserial", "string", "text", "time", "timestamp", "tinyint", "unknown", "untyped", "uuid", "varchar",
   "varying", "void", "without", "with", "zone",
+  // Parquet physical and logical types.
+  "group", "list", "int8", "int16", "int32", "int64", "int96", "uint8", "uint16", "uint32", "uint64", "float16",
+  "byte_array", "fixed_len_byte_array", "bson", "variant", "geometry", "geography", "millis", "micros", "nanos", "utc",
+  // SQL types beyond the common ones.
+  "binary", "bytea", "datetime", "datetime2", "datetimeoffset", "float4", "float8", "int2", "int4", "longblob", "longtext",
+  "mediumblob", "mediumint", "mediumtext", "money", "nchar", "ntext", "nvarchar", "smalldatetime", "timestamptz",
+  "tinyblob", "tinytext", "uniqueidentifier", "unsigned", "varbinary", "xml", "year", "max",
 ]);
 
 /** `enum(...)` and `set(...)` hold their literals in the type text, so only the bare word is kept. */

@@ -6,13 +6,13 @@ Use this when the model may see structure but not record, secret, patient, custo
 
 The first output line names the access the local process used. The model context is the boundary. A local process may read values to infer structure, but it never prints them.
 
-- `declared` reads a contract: OpenAPI, JSON Schema, GraphQL, protobuf.
-- `metadata` reads catalogs and package metadata: database catalogs, XLSX workbook parts. It never reads rows or cells.
-- `observed` reads values locally and prints only structure: JSON, YAML, XML, CSV, .env.
+- `declared` reads a contract: OpenAPI, JSON Schema, GraphQL, protobuf, a SQL schema file.
+- `metadata` reads catalogs and package metadata: database catalogs, XLSX workbook parts, Parquet footers. It never reads rows or cells. A Parquet footer's column statistics and key-value values are skipped without being decoded.
+- `observed` reads values locally and prints only structure: JSON, YAML, XML, CSV, .env, and a SQL dump, whose INSERT and COPY rows are passed over to find the next statement.
 
 Prefer `declared` or `metadata` when either answers the question. An OpenAPI file is safer than a live response, and a catalog is safer than a query result. Never describe `observed` output as metadata-only. If no process may read the values, use only declared or metadata inputs.
 
-Pass the access the user allowed as `--access`. The script then refuses any input that needs broader access. To pick a parser it reads the first 4 KB of a local file and prints none of it. `--access declared` skips even that read.
+Pass the access the user allowed as `--access`. The script then refuses any input that needs broader access. To pick a parser it reads the first 4 KB of a local file and prints none of it. `--access declared` skips even that read. Under `--access declared` or `metadata`, a SQL file stops with an error at its first data row.
 
 ## Names
 

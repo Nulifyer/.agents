@@ -306,6 +306,15 @@ test "adds numbers" {
   });
 });
 
+describe("pointers to other skills", () => {
+  test("SQL schema files and Parquet point to schema-peek", async () => {
+    const root = folder({ "schema.sql": "CREATE TABLE t (id int);\n", "schema.ddl": "CREATE TABLE t (id int);\n", "rows.parquet": "PAR1\0\0PAR1", "noext": "PAR1\0\0PAR1" });
+    for (const name of ["schema.sql", "schema.ddl", "rows.parquet", "noext"]) {
+      await expect(main([join(root, name)])).rejects.toThrow(`${name}: data, contract, SQL schema or database: use the schema-peek skill`);
+    }
+  });
+});
+
 describe("binary signatures", () => {
   test("text that starts with PK or BZh is source; real signatures are not", async () => {
     expect((await shapeBytes("pk.py", Buffer.from("PKGS = 1\n\ndef f():\n    pass\n"))).text).toBe("python 4L\nvar PKGS :1\nfn f :3-4");
