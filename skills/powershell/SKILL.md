@@ -1,6 +1,6 @@
 ---
 name: powershell
-description: Use when running commands or scripts in PowerShell, or when a PowerShell command fails to parse, errors, or prints unexpected output. Do not use for bash or zsh commands, or for designing or publishing PowerShell modules.
+description: Use when writing or running PowerShell commands or scripts, or when a PowerShell command fails to parse, errors, or prints unexpected output. Do not use for bash or zsh commands, or for designing or publishing PowerShell modules.
 ---
 
 # PowerShell commands
