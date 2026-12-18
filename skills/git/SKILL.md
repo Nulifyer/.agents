@@ -14,8 +14,8 @@ must review, search, revert, and trust.
 
 Read only the references needed for the requested delivery stage:
 
-- For staging, committing, or curating local history, read
-  [commit delivery](references/commit.md).
+- For starting a repository, staging, committing, or curating local history,
+  read [commit delivery](references/commit.md).
 - For creating or updating a pull or merge request, read
   [change-request writing](references/change-request.md).
 - For pushing, rebasing a pushed branch, monitoring checks or review,

@@ -1,5 +1,19 @@
 # Commit delivery
 
+## Start a new repository
+
+When creating a repository or making its first commit, add these files if they
+are missing. Keep each one short and fitted to the project's stack:
+
+- `.gitignore`: build output, dependency folders, caches, logs, local
+  environment and secrets files, and editor and OS clutter.
+- `.gitattributes`: `* text=auto eol=lf`, `binary` for binary formats the
+  project stores, and `eol=crlf` for `.bat` and `.cmd` scripts.
+- `.editorconfig`: `root = true`, UTF-8, LF, a final newline, trimmed trailing
+  whitespace, and the indentation each of the project's languages uses.
+
+In an existing repository, mention a missing file instead of adding it unasked.
+
 ## Inspect and stage
 
 Resolve the repository root, current branch, upstream, `git status --short`,
