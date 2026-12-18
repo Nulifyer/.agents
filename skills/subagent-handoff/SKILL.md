@@ -75,7 +75,7 @@ When the user asks for another agent or model to review a change you own, once o
 
 ## Keep internal handoffs dense
 
-Internal handoffs are machine-to-machine. Do not load writing-style skills merely to format them. Include this compact contract in every delegation:
+Internal handoffs are machine-to-machine. Do not load writing-style skills merely to format them. Write the packet by [prompt-compression.md](../../references/prompt-compression.md). Include this compact contract in every delegation:
 
 ```text
 Keep updates and the final handoff direct and compact. Remove greetings,

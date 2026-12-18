@@ -32,7 +32,7 @@ When adapting another skill:
 
 Classify the skill before rewriting it:
 
-- **Operational skill:** teaches when or how to use a tool, command, process, schema, or decision procedure. Its wording only needs to preserve exact meaning. Once correctness and safety are settled, its instructions may be compressed with `caveman` in full mode to make the skill cheaper to load. Preserve negations, order, identifiers, prerequisites, evidence boundaries, failure behavior, and the reasons that let a rule generalize. Do not compress code, commands, or text the skill is meant to emit for people.
+- **Operational skill:** teaches when or how to use a tool, command, process, schema, or decision procedure. Its wording only needs to preserve exact meaning. Once correctness and safety are settled, compress its instructions by [prompt-compression.md](../../references/prompt-compression.md) to make the skill cheaper to load. Also preserve prerequisites, evidence boundaries, and failure behavior.
 - **Language or style skill:** changes voice, tone, rhythm, phrasing, formatting, or another part of language behavior. Its prose is both instruction and demonstration. Write and revise it with `unslop`, then keep the intended voice in the skill itself. Do not neutralize its language, reduce expressive examples to abstract rules, or move style-bearing passages out of `SKILL.md` merely to save tokens. `unslop` is the main example.
 - **Mixed skill:** combines an operational workflow with a language contract. Compress only the operational parts. Keep style-bearing instructions and examples in the intended voice, and make the boundary between execution rules and expression rules obvious.
 

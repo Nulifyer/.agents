@@ -82,6 +82,15 @@ Codex, GitHub Copilot, and OpenCode. Each skill lives in `skills/<name>/`, with 
    New-Item -ItemType Directory -Force $HOME\.claude | Out-Null
    New-Item -ItemType Junction -Path $HOME\.claude\skills -Target $HOME\.agents\skills
    ```
+
+   Claude Code reports a skill's folder under `~/.claude/skills`, so a link
+   such as `../../references/` would resolve to `~/.claude/references/`. Add
+   this line to `~/.claude/CLAUDE.md` so Claude resolves skill paths from the
+   repository:
+
+   ```markdown
+   - `~/.claude/skills` links to `~/.agents/skills`. Resolve paths in a skill from `~/.agents/skills/<name>/`, not from `~/.claude/skills/<name>/`.
+   ```
 3. Run setup from that directory:
 
    ```bash
@@ -134,6 +143,7 @@ script also works when invoked from another directory.
 | `skills/<name>/scripts/check-setup.ts` | The check that `bun run setup` runs for a skill that needs a package, a host tool, or a downloaded file |
 | `tests/<name>/` | The skill's tests, with fixtures in `tests/<name>/fixtures/` |
 | `lib/`, `tests/lib/` | Code that several skills import (token counts, ZIP and XML readers) and its tests |
+| `references/` | Guidance that several skills read, such as prompt compression |
 | `package.json`, `bun.lock` | Every skill's packages and the development tools, pinned to exact versions |
 | `downloads/<name>/` | Files a skill's setup downloads, such as the speech model. Git ignores the folder |
 | `.agents/UPKEEP.md` | Pinned versions that no package tool reports, such as the speech models |
