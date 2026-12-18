@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { Database } from "bun:sqlite";
 import { peekApi } from "../../skills/schema-peek/scripts/adapters/api.ts";
 import { peekData } from "../../skills/schema-peek/scripts/adapters/data.ts";
@@ -10,6 +10,7 @@ import { type PeekResult, type RenderOptions, renderPeek } from "../../skills/sc
 import { routeTarget } from "../../skills/schema-peek/scripts/lib/route.ts";
 import { estimateTokens } from "../../lib/tokens.ts";
 import { main } from "../../skills/schema-peek/scripts/schema-peek.ts";
+import { fakeToolPath, prepareFakeTools, writeFakeTool } from "./fake-tool.ts";
 
 const CANARY = "SCHEMA_PEEK_PRIVATE_CANARY_7f92";
 const options: RenderOptions = { maxOutput: 8_000, names: "show" };
@@ -255,6 +256,8 @@ components:
 });
 
 describe("database", () => {
+  // Windows needs the fake tools compiled first, which takes longer than one test is given.
+  beforeAll(() => prepareFakeTools(directory), 120_000);
   test("maps SQLite tables, views, keys, indexes and generated columns without rows or defaults", async () => {
     const path = join(directory, "commerce.sqlite");
     const database = new Database(path, { create: true });
@@ -298,12 +301,10 @@ for (const row of ${JSON.stringify(ROWS)}) console.log(row.map((v) => v || "NULL
 
   async function cli(tools: Record<string, string>, args: string[], env: Record<string, string> = {}) {
     const bin = await mkdtemp(join(directory, "bin-"));
-    for (const [name, source] of Object.entries(tools)) {
-      await writeFile(join(bin, name), source, { mode: 0o755 });
-    }
+    for (const [name, source] of Object.entries(tools)) await writeFakeTool(bin, name, source, directory);
     const log = join(bin, "log.json");
     const child = Bun.spawn([process.execPath, join(import.meta.dir, "../../skills/schema-peek/scripts/schema-peek.ts"), ...args], {
-      env: { PATH: `${bin}:${dirname(process.execPath)}`, FAKE_LOG: log, ...env },
+      env: { PATH: fakeToolPath(bin), FAKE_LOG: log, ...env },
       stdout: "pipe",
       stderr: "pipe",
     });

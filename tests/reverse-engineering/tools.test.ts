@@ -59,7 +59,8 @@ describe("reverse-engineering tools public CLI", () => {
     const artifact = join(root, "unknown.bin"); writeFileSync(artifact, "unknown");
     const failure = cli(["decompile", artifact, "--ghidra", join(root, "absent"), "--out", join(root, "unused")]);
     expect(failure.code).toBe(2);
-    expect(failure.err).toContain("unavailable");
+    // The runner refuses a Windows host before it looks for Ghidra.
+    expect(failure.err).toContain(process.platform === "win32" ? "requires a POSIX host" : "unavailable");
     expect(existsSync(join(root, "unused"))).toBe(false);
   });
 
@@ -147,7 +148,8 @@ describe("reverse-engineering tools public CLI", () => {
     expect(readFileSync(elf)).toEqual(original);
   }, 120_000);
 
-  test("engine exit without completed exporter and job timeout retain failed state", () => {
+  // The stand-in launcher is a shell script, and the Ghidra runner refuses Windows hosts.
+  test.skipIf(process.platform === "win32")("engine exit without completed exporter and job timeout retain failed state", () => {
     const fake = join(root, "fake-ghidra"); mkdirSync(join(fake, "support"), { recursive: true }); mkdirSync(join(fake, "Ghidra"));
     writeFileSync(join(fake, "Ghidra/application.properties"), "application.version=fake-test\n");
     const launcher = join(fake, "support/analyzeHeadless");

@@ -178,7 +178,8 @@ describe("folder scans skip what they cannot read", () => {
     expect((await shapeTarget(join(root, "a.ts"), { match: pattern })).text).toContain("fn needle");
   });
 
-  test.skipIf(isRoot)("unreadable folders and files are counted in outline, -m and glob scans", async () => {
+  // Root reads past mode 000, and on Windows chmod only sets the read-only flag, so neither can make a file unreadable.
+  test.skipIf(isRoot || process.platform === "win32")("unreadable folders and files are counted in outline, -m and glob scans", async () => {
     const root = folder({
       "ok/a.ts": "export function ok() {}\n",
       "ok/u.ts": "export function hidden() {}\n",

@@ -8,6 +8,8 @@ import { DEFAULT_OUTPUT_TOKENS } from "../../skills/reverse-engineering/scripts/
 // A stand-in Ghidra launcher copies a prepared export into the bundle, so the real decompile, index and
 // query code runs on known content without Ghidra.
 const script = resolve("skills/reverse-engineering/scripts/reverse.ts");
+// The stand-in launcher is a shell script, and the Ghidra runner refuses Windows hosts.
+const posixHost = process.platform !== "win32";
 let root: string;
 let bundle: string;
 
@@ -25,6 +27,7 @@ function jsonLines(rows: object[]) {
 }
 
 beforeAll(() => {
+  if (!posixHost) return;
   root = mkdtempSync(join(tmpdir(), "re-bound-"));
   const stage = join(root, "stage");
   mkdirSync(stage);
@@ -84,7 +87,7 @@ function walk(args: string[], budget: number): Page[] {
   }
 }
 
-describe("reverse-engineering output budget", () => {
+describe.skipIf(!posixHost)("reverse-engineering output budget", () => {
   test("search pages stay within the budget and their markers reach every row", () => {
     for (const [text, kind] of [["fn_", "function"], ["lookup(", "code"], ["message number", "string"]] as const) {
       const whole = JSON.parse(cli(["search", bundle, text, "--kind", kind, "-o", "10000000"]).out);

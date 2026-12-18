@@ -2,13 +2,14 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { Database } from "bun:sqlite";
 import { peekApi } from "../../skills/schema-peek/scripts/adapters/api.ts";
 import { peekData } from "../../skills/schema-peek/scripts/adapters/data.ts";
 import { catalogQuery, peekDatabase, sqlcmdCommand } from "../../skills/schema-peek/scripts/adapters/database.ts";
 import { type PeekResult, type RenderOptions, renderPeek } from "../../skills/schema-peek/scripts/lib/core.ts";
 import { hasUrlPassword, main } from "../../skills/schema-peek/scripts/schema-peek.ts";
+import { fakeToolPath, prepareFakeTools, writeFakeTool } from "./fake-tool.ts";
 
 const SECRET = "SECRET_TOKEN_9f3a";
 const options: RenderOptions = { maxOutput: 8_000, names: "show" };
@@ -205,6 +206,8 @@ describe("databases", () => {
 });
 
 describe("URL passwords", () => {
+  // Windows needs the fake tools compiled first, which takes longer than one test is given.
+  beforeAll(() => prepareFakeTools(directory), 120_000);
   test("a query password is refused on the command line; a query user with @ is not", () => {
     expect(hasUrlPassword(`postgres://u@host.invalid/db?password=${SECRET}`)).toBe(true);
     expect(hasUrlPassword(`mysql://host/db?sslmode=require&PWD=${SECRET}`)).toBe(true);
@@ -225,10 +228,10 @@ process.exit(2);
 
   test("a query password from --url-env reaches sqlgo on stdin only, and is redacted from its errors", async () => {
     const bin = await mkdtemp(join(directory, "bin-"));
-    await writeFile(join(bin, "sqlgo"), FAKE_SQLGO, { mode: 0o755 });
+    await writeFakeTool(bin, "sqlgo", FAKE_SQLGO, directory);
     const log = join(bin, "log.json");
     const child = Bun.spawn([process.execPath, script, "--url-env", "DB_URL"], {
-      env: { PATH: `${bin}:${dirname(process.execPath)}`, FAKE_LOG: log, DB_URL: `sqlserver://db.internal/shop?user=sa&password=${SECRET}` },
+      env: { PATH: fakeToolPath(bin), FAKE_LOG: log, DB_URL: `sqlserver://db.internal/shop?user=sa&password=${SECRET}` },
       stdout: "pipe",
       stderr: "pipe",
     });
@@ -244,11 +247,13 @@ process.exit(2);
 });
 
 describe("connection failures", () => {
+  // Windows needs the fake tools compiled first, which takes longer than one test is given.
+  beforeAll(() => prepareFakeTools(directory), 120_000);
   async function failing(args: string[], env: Record<string, string>, sqlgo?: string) {
     const bin = await mkdtemp(join(directory, "bin-"));
-    if (sqlgo) await writeFile(join(bin, "sqlgo"), sqlgo, { mode: 0o755 });
+    if (sqlgo) await writeFakeTool(bin, "sqlgo", sqlgo, directory);
     const child = Bun.spawn([process.execPath, script, ...args], {
-      env: { PATH: `${bin}:${dirname(process.execPath)}`, ...env },
+      env: { PATH: fakeToolPath(bin), ...env },
       stdout: "pipe",
       stderr: "pipe",
     });

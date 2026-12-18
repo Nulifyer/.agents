@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -55,23 +55,32 @@ describe("skill-tokens", () => {
 	});
 });
 
-describe("skill-tokens --base", () => {
-	const repo = mkdtempSync(join(tmpdir(), "skill-tokens-git-"));
+// Git is optional on a new system, and Bun still runs the body of a skipped describe, so the repository is made in beforeAll.
+describe.skipIf(!Bun.which("git"))("skill-tokens --base", () => {
+	let repo = "";
+	let kept = "";
+	let renamed = "";
+	let added = "";
 	const git = (...args: string[]) => {
 		const result = Bun.spawnSync(["git", "-c", "user.name=test", "-c", "user.email=test@example.com", "-C", repo, ...args]);
 		if (result.exitCode !== 0) throw new Error(result.stderr.toString());
 	};
-	afterAll(() => rmSync(repo, { recursive: true, force: true }));
-	git("init", "-q");
-	const kept = skill(repo, "kept-skill", "word ".repeat(400));
-	skill(repo, "old-name", "line of text\n".repeat(200));
-	git("add", ".");
-	git("commit", "-q", "-m", "base");
-	writeFileSync(join(kept, "SKILL.md"), `---\nname: kept-skill\ndescription: Use when testing kept-skill.\n---\n\n${"word ".repeat(300)}`);
-	git("mv", "old-name", "new-name");
-	const renamed = join(repo, "new-name");
-	writeFileSync(join(renamed, "SKILL.md"), `---\nname: new-name\ndescription: Use when testing old-name.\n---\n\n${"line of text\n".repeat(190)}`);
-	const added = skill(repo, "added-skill", "Fresh.\n");
+	beforeAll(() => {
+		repo = mkdtempSync(join(tmpdir(), "skill-tokens-git-"));
+		git("init", "-q");
+		kept = skill(repo, "kept-skill", "word ".repeat(400));
+		skill(repo, "old-name", "line of text\n".repeat(200));
+		git("add", ".");
+		git("commit", "-q", "-m", "base");
+		writeFileSync(join(kept, "SKILL.md"), `---\nname: kept-skill\ndescription: Use when testing kept-skill.\n---\n\n${"word ".repeat(300)}`);
+		git("mv", "old-name", "new-name");
+		renamed = join(repo, "new-name");
+		writeFileSync(join(renamed, "SKILL.md"), `---\nname: new-name\ndescription: Use when testing old-name.\n---\n\n${"line of text\n".repeat(190)}`);
+		added = skill(repo, "added-skill", "Fresh.\n");
+	});
+	afterAll(() => {
+		if (repo) rmSync(repo, { recursive: true, force: true });
+	});
 
 	test("rejects a ref that names no commit", () => {
 		const { code, out, err } = run(kept, "--base", "nonexistent-ref");
