@@ -1,6 +1,6 @@
 ---
 name: sqlgo
-description: Use when running or exporting SQL through sqlgo, querying its supported local files, or managing sqlgo connections, history, or SSH settings. Use schema-peek when only value-free structure is needed.
+description: Use when running a SQL query or exporting its results, on a database connection or a local SQLite, CSV, TSV or JSONL file, or when managing sqlgo connections, history, or SSH settings. Use schema-peek when only value-free structure is needed.
 compatibility: Requires the sqlgo CLI. Database connections may also require network access, credentials, SSH configuration, or local drivers supported by sqlgo.
 ---
 
