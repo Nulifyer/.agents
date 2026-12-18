@@ -44,7 +44,7 @@ generated change belongs to the cleanup while unrelated and concurrent work
 remains untouched.
 
 When a cleanup commit is authorized, keep the removal with its required
-dependency, test, configuration, and documentation changes. Use `git-delivery`
+dependency, test, configuration, and documentation changes. Use the `git` skill
 when available. A cleanup request does not itself authorize a commit, push, or
 history rewrite.
 
