@@ -97,7 +97,7 @@ async function loadSkill(dir: string): Promise<Skill> {
 	if (!existsSync(skillFile)) fail(`${dir} has no SKILL.md. Pass a skill directory.`);
 	const body = await readFile(skillFile, "utf8");
 	const references = await Promise.all(
-		markdownFiles(path.join(dir, "references")).map(async (file) => ({ file: path.relative(dir, file), text: await readFile(file, "utf8") })),
+		markdownFiles(path.join(dir, "references")).map(async (file) => ({ file: path.relative(dir, file).split(path.sep).join("/"), text: await readFile(file, "utf8") })),
 	);
 	return { name: path.basename(path.resolve(dir)), dir, description: frontmatterDescription(body), body, references };
 }

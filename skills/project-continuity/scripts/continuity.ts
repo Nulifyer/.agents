@@ -2,6 +2,7 @@
 
 import { existsSync } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
+import { homedir } from "node:os";
 import path from "node:path";
 
 // The shared estimator lives in this collection's lib/. A copy installed on its own falls back to
@@ -371,8 +372,7 @@ function projectRootFromArgs(args: readonly string[]): string {
 	const index = args.indexOf("--project-root");
 	const value = index >= 0 ? args[index + 1] : undefined;
 	if (!value) throw new Error("--project-root is required");
-	// biome-ignore lint/complexity/useLiteralKeys: The shared TypeScript config requires index-signature access.
-	return path.resolve(value.replace(/^~(?=$|\/)/, process.env["HOME"] ?? "~"));
+	return path.resolve(value.replace(/^~(?=$|[\\/])/, homedir()));
 }
 
 async function main(): Promise<number> {

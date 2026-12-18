@@ -4,6 +4,7 @@
 
 import { existsSync } from "node:fs";
 import { mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
 import path from "node:path";
 
 const FILES: Readonly<Record<string, string>> = {
@@ -170,7 +171,7 @@ function projectRootFromArgs(args: readonly string[]): string {
 	const index = args.indexOf("--project-root");
 	const value = index >= 0 ? args[index + 1] : undefined;
 	if (!value) throw new Error("usage: bootstrap.ts --project-root <directory>");
-	return path.resolve(value.replace(/^~(?=$|\/)/, process.env["HOME"] ?? "~"));
+	return path.resolve(value.replace(/^~(?=$|[\\/])/, homedir()));
 }
 
 async function writeIfMissing(
