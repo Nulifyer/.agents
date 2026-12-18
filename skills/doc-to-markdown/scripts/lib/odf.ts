@@ -9,13 +9,13 @@ export function readOdf(bytes: Uint8Array): Doc {
 	const zip = openZip(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
 	const content = zip.text("content.xml");
 	if (!content) throw new Error("OpenDocument file has no content.xml");
-	const root = parseXml(content, "content.xml");
+	const root = parseXml(content);
 	const body = first(root, "office:body");
 	const doc = newDoc();
 	const r = new OdfText(zip, doc);
 	// List styles say which levels are numbered.
 	const styles = zip.text("styles.xml");
-	for (const ls of [...all(root, "text:list-style"), ...(styles ? all(parseXml(styles, "styles.xml"), "text:list-style") : [])])
+	for (const ls of [...all(root, "text:list-style"), ...(styles ? all(parseXml(styles), "text:list-style") : [])])
 		r.listStyles.set(ls.a["style:name"] ?? "", new Set(kids(ls, "text:list-level-style-number").map((l) => Number(l.a["text:level"]))));
 	const text = first(body, "office:text");
 	const sheet = first(body, "office:spreadsheet");

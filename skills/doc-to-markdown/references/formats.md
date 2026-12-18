@@ -21,4 +21,4 @@ Speech needs `ffmpeg` and `whisper-cli` (from whisper.cpp) on PATH, plus a model
 
 Rendered pages fit Claude's image limit for current models: at most 2,576 px on the long edge and 4,784 image tokens. Older models scale them down further. Rendering works on PDF, EPUB, and PNG, JPEG, TIFF, BMP and GIF images. It does not work on WebP images or Office files.
 
-Files over 512 MiB are refused. Zip-based files are checked for size and compression ratio before they are read. An XML part over 64 MiB, such as a sheet of about 370,000 rows by five columns, is refused: a part that size already takes about 2.5 GB of memory to read.
+Files over 512 MiB are refused. Zip-based files are checked for size and compression ratio before they are read.

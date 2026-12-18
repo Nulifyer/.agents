@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { all, decode, kid, MAX_XML, ownText, parseXml } from "../../lib/xml.ts";
+import { all, decode, kid, ownText, parseXml } from "../../lib/xml.ts";
 
 describe("parseXml", () => {
 	test("builds elements, attributes and text, and decodes predefined and numeric entities", () => {
@@ -23,10 +23,5 @@ describe("parseXml", () => {
 	test("stops at the nesting limit", () => {
 		expect(() => parseXml("<a>".repeat(300))).toThrow("XML nesting too deep");
 		expect(() => parseXml("<a>".repeat(200))).not.toThrow();
-	});
-
-	test("refuses a part over the size limit and names it, the size and the limit", () => {
-		const big = `<a>${"x".repeat(MAX_XML)}</a>`;
-		expect(() => parseXml(big, "word/document.xml")).toThrow(/^word\/document\.xml is 64\.0 MiB of XML, over the 64 MiB that can be read in memory: split the file, or export/);
 	});
 });

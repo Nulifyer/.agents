@@ -3,8 +3,6 @@ export type El = { n: string; a: Record<string, string>; c: Node[] };
 export type Node = El | string;
 
 const MAX_DEPTH = 256;
-// Converting a part peaks at about 40 times its size in memory, so 64 MiB of XML peaks near 2.5 GB.
-export const MAX_XML = 64 * 1024 * 1024;
 const NONE: Node[] = Object.freeze([]) as unknown as Node[];
 const NO_ATTRS: Record<string, string> = Object.freeze({});
 const ENTITIES: Record<string, string> = { lt: "<", gt: ">", amp: "&", quot: '"', apos: "'", nbsp: " " };
@@ -16,12 +14,7 @@ export const decode = (s: string): string =>
 		return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : m;
 	});
 
-// name labels the part in errors, such as "word/document.xml".
-export function parseXml(src: string, name = "an XML part"): El {
-	if (src.length > MAX_XML)
-		throw new Error(
-			`${name} is ${(src.length / 1048576).toFixed(1)} MiB of XML, over the ${MAX_XML / 1048576} MiB that can be read in memory: split the file, or export what you need in another form (a sheet as CSV, a document as PDF) and read that`,
-		);
+export function parseXml(src: string): El {
 	if (/<!DOCTYPE[^>]*\[/i.test(src)) throw new Error("XML with an internal DTD is not supported");
 	const root: El = { n: "#root", a: {}, c: [] };
 	const stack: El[] = [root];

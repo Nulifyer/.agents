@@ -13,7 +13,7 @@ function pkg(zip: Zip): Pkg {
 	const xml = (path: string) => {
 		if (!cache.has(path)) {
 			const s = zip.text(path);
-			cache.set(path, s === undefined ? undefined : parseXml(s, path));
+			cache.set(path, s === undefined ? undefined : parseXml(s));
 		}
 		return cache.get(path);
 	};
