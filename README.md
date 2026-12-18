@@ -111,9 +111,14 @@ root:
 bun run check
 ```
 
-`tests/project-continuity/behavior/` starts real agents, so `bun run check`
-does not run it. Its [README](tests/project-continuity/behavior/README.md)
-says when and how to run it.
+Two test folders start real agents, so `bun run check` does not run them. Each
+has a README that says when and how to run it:
+
+- [tests/routing/](tests/routing/README.md) checks that a request loads the
+  right skill and that the agent then uses the skill's scripts correctly. Run
+  it after changing a skill's description.
+- [tests/project-continuity/behavior/](tests/project-continuity/behavior/README.md)
+  checks that an agent keeps project records the way project-continuity says.
 
 Skill scripts bound what they print in estimated tokens.
 `bun lib/tokens.ts FILE...` prints a file's estimate, and `--exact` asks

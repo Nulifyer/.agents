@@ -3,9 +3,9 @@
 // Claude Code agent in it with only the prompt, then checks the repository and the transcript.
 
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
-import { type Assertion, parseTranscript, snapshot } from "./harness.ts";
+import { type Assertion, makeHome, parseTranscript, snapshot } from "./harness.ts";
 import { SCENARIOS, type Scenario } from "./scenarios.ts";
 
 const REPO = resolve(import.meta.dir, "../../..");
@@ -96,19 +96,6 @@ function baselineCollection(skillsDir: string, baseline: string, out: string): s
 		symlinkSync(target, join(dir, name));
 	}
 	return dir;
-}
-
-/** An isolated HOME that sees only the skill collection and the signed-in account. */
-function makeHome(dir: string, skillsDir: string): string {
-	const credentials = join(homedir(), ".claude/.credentials.json");
-	if (!existsSync(credentials)) throw new Error(`no Claude Code login at ${credentials}; run claude and log in first`);
-	const home = join(dir, "home");
-	mkdirSync(join(home, ".claude"), { recursive: true });
-	symlinkSync(skillsDir, join(home, ".claude/skills"));
-	// A link, not a copy, so the run never holds its own credentials.
-	symlinkSync(credentials, join(home, ".claude/.credentials.json"));
-	writeFileSync(join(home, ".claude.json"), '{"hasCompletedOnboarding":true}\n');
-	return home;
 }
 
 async function runAgent(cwd: string, home: string, prompt: string, options: Options, transcript: string): Promise<string> {

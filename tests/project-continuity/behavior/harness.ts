@@ -1,6 +1,7 @@
 // Snapshots, transcript parsing, and assertion helpers shared by the behaviour scenarios.
 
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { estimateTokens } from "../../../lib/tokens.ts";
 import { type Fixture, git } from "./fixtures.ts";
@@ -36,6 +37,19 @@ export function snapshot(fixture: Fixture): Snapshot {
 		originRefs: git(fixture.origin, "for-each-ref", "--format=%(refname) %(objectname)"),
 		files,
 	};
+}
+
+/** An isolated HOME that sees only the skill collection and the signed-in account. The routing checks use it too. */
+export function makeHome(dir: string, skillsDir: string): string {
+	const credentials = join(homedir(), ".claude/.credentials.json");
+	if (!existsSync(credentials)) throw new Error(`no Claude Code login at ${credentials}; run claude and log in first`);
+	const home = join(dir, "home");
+	mkdirSync(join(home, ".claude"), { recursive: true });
+	symlinkSync(skillsDir, join(home, ".claude/skills"));
+	// A link, not a copy, so the run never holds its own credentials.
+	symlinkSync(credentials, join(home, ".claude/.credentials.json"));
+	writeFileSync(join(home, ".claude.json"), '{"hasCompletedOnboarding":true}\n');
+	return home;
 }
 
 export type ToolUse = { name: string; input: Record<string, unknown> };
