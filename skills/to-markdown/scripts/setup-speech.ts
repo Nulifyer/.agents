@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, rename, rm } from "node:fs/promises";
 import { dirname } from "node:path";
-import { cacheRoot } from "./doc-to-markdown.ts";
+import { cacheRoot } from "./to-markdown.ts";
 import { modelFile, modelUrl, SPEECH_MODELS, type SpeechModel } from "./lib/media.ts";
 
 const name = (process.argv[2] ?? "small") as SpeechModel;

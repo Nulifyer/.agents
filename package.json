@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "setup": "bun setup.ts",
-    "setup:speech": "bun skills/doc-to-markdown/scripts/setup-speech.ts",
+    "setup:speech": "bun skills/to-markdown/scripts/setup-speech.ts",
     "check": "bun run typecheck && bun run lint && bun run test",
     "typecheck": "tsc --noEmit",
     "lint": "biome lint --error-on-warnings .",

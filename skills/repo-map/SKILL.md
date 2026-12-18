@@ -37,7 +37,7 @@ Generated output should lead back to its schema, template, generator, or source 
 | Exact text, keys, routes, or symbols | One `rg -n` search with related alternatives |
 | Unknown source owner | `code-symbol-search -m` when available; otherwise targeted source search |
 | Known declaration or containing line | `code-symbol-search -s` or `-l` when available; otherwise a narrow source read |
-| Long Markdown or design document | Markdown: heading search, then exact line ranges; PDF or Office: `doc-to-markdown --contents` |
+| Long Markdown or design document | Markdown: heading search, then exact line ranges; PDF or Office: `to-markdown --contents` |
 | API, database, or dataset structure | `schema-peek` when available; otherwise declared metadata or bounded local inspection |
 | Reason for an existing design or change | Targeted `git log` or `git blame` after current code is understood |
 

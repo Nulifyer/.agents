@@ -13,7 +13,6 @@ Codex, GitHub Copilot, and OpenCode. Each skill lives in `skills/<name>/`, with 
 | [clear-technical-writing](skills/clear-technical-writing/SKILL.md) | Make technical explanations and instructions easy to follow. |
 | [code-symbol-search](skills/code-symbol-search/SKILL.md) | Outline source code and find declarations and their line ranges with Tree-sitter. |
 | [codebase-design](skills/codebase-design/SKILL.md) | Decide behavior ownership, module boundaries, interfaces, and testability. |
-| [doc-to-markdown](skills/doc-to-markdown/SKILL.md) | Read local documents, saved web pages, email, scans, and recordings as compact Markdown. |
 | [dotnet](skills/dotnet/SKILL.md) | Design, implement, refactor, and review C#/.NET code with clear ownership and configuration. |
 | [evidence-discipline](skills/evidence-discipline/SKILL.md) | Keep findings and completion claims grounded in evidence. |
 | [frontend-design](skills/frontend-design/SKILL.md) | Build and audit frontend layouts, user flows, styling, and interaction states. |
@@ -32,6 +31,7 @@ Codex, GitHub Copilot, and OpenCode. Each skill lives in `skills/<name>/`, with 
 | [sqlgo](skills/sqlgo/SKILL.md) | Run and export SQL queries with sqlgo. |
 | [stale-code-cleanup](skills/stale-code-cleanup/SKILL.md) | Remove superseded implementations and task-created disk usage. |
 | [subagent-handoff](skills/subagent-handoff/SKILL.md) | Define delegated tasks and integrate agent results. |
+| [to-markdown](skills/to-markdown/SKILL.md) | Read local documents, saved web pages, email, scans, and recordings as compact Markdown. |
 | [unslop](skills/unslop/SKILL.md) | Remove formulaic AI writing and use concrete language. |
 | [worker-supervision](skills/worker-supervision/SKILL.md) | Review ongoing agent work, resolve authorized feedback, and verify follow-through. |
 | [workflow-miner](skills/workflow-miner/SKILL.md) | Find reusable improvements in completed work and repeated corrections. |
@@ -76,12 +76,12 @@ Setup installs every locked package once at the repository root, without
 install scripts, then checks each skill that has code. `code-symbol-search` checks
 its Tree-sitter grammars and queries and notes a missing ripgrep. `youtube-transcript` checks
 its caption client. `schema-peek` checks Bun's SQL and YAML support.
-`doc-to-markdown` checks MuPDF and tesseract.js, both WebAssembly packages, on
+`to-markdown` checks MuPDF and tesseract.js, both WebAssembly packages, on
 a PDF with text and OCR. No global Tree-sitter
 installation or WASM compiler is needed. First installation needs network
 access.
 
-Reading audio and video with doc-to-markdown is optional. It needs `ffmpeg` and
+Reading audio and video with to-markdown is optional. It needs `ffmpeg` and
 `whisper-cli` from whisper.cpp on PATH, and a speech model that
 `bun run setup:speech` downloads once (190 MB). YouTube URLs use the YouTube
 transcript skill to retrieve captions online.

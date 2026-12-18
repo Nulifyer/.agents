@@ -2,15 +2,15 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { cacheKey, detect, parseArgs, run } from "../../skills/doc-to-markdown/scripts/doc-to-markdown.ts";
-import { readOffice } from "../../skills/doc-to-markdown/scripts/lib/office.ts";
+import { cacheKey, detect, parseArgs, run } from "../../skills/to-markdown/scripts/to-markdown.ts";
+import { readOffice } from "../../skills/to-markdown/scripts/lib/office.ts";
 import { estimateTokens as tokens } from "../../lib/tokens.ts";
 
-const cache = mkdtempSync(join(tmpdir(), "doc-to-markdown-test-"));
-process.env["DOC_TO_MARKDOWN_CACHE_DIR"] = cache;
+const cache = mkdtempSync(join(tmpdir(), "to-markdown-test-"));
+process.env["TO_MARKDOWN_CACHE_DIR"] = cache;
 afterAll(() => rmSync(cache, { recursive: true, force: true }));
 const fixture = (name: string) => join(import.meta.dir, "fixtures", name);
-const work = mkdtempSync(join(tmpdir(), "doc-to-markdown-inputs-"));
+const work = mkdtempSync(join(tmpdir(), "to-markdown-inputs-"));
 afterAll(() => rmSync(work, { recursive: true, force: true }));
 // Writes a test input and returns its path.
 async function input(name: string, data: string | Uint8Array): Promise<string> {
@@ -152,7 +152,7 @@ describe("output", () => {
 
 	test("a long document stops at the budget and says how to continue", async () => {
 		const paras = Array.from({ length: 30 }, (_, i) => `<w:p><w:pPr><w:pStyle w:val="H1"/></w:pPr><w:r><w:t>Part ${i + 1}</w:t></w:r></w:p><w:p><w:r><w:t>${"Plain words fill this section. ".repeat(20)}</w:t></w:r></w:p>`);
-		const dir = mkdtempSync(join(tmpdir(), "doc-to-markdown-long-"));
+		const dir = mkdtempSync(join(tmpdir(), "to-markdown-long-"));
 		const file = join(dir, "long.docx");
 		await Bun.write(
 			file,
@@ -173,7 +173,7 @@ describe("output", () => {
 	test("--contents lists the outline with sizes and drops deep levels to fit", async () => {
 		const para = (style: string, text: string) => `<w:p>${style ? `<w:pPr><w:pStyle w:val="${style}"/></w:pPr>` : ""}<w:r><w:t>${text}</w:t></w:r></w:p>`;
 		const body = Array.from({ length: 12 }, (_, i) => para("H1", `Chapter ${i + 1}`) + [1, 2].map((j) => para("H2", `Topic ${i + 1}.${j}`) + para("", "Words in a topic. ".repeat(30))).join("")).join("");
-		const dir = mkdtempSync(join(tmpdir(), "doc-to-markdown-outline-"));
+		const dir = mkdtempSync(join(tmpdir(), "to-markdown-outline-"));
 		const file = join(dir, "outline.docx");
 		await Bun.write(
 			file,
@@ -244,7 +244,7 @@ describe("other formats", () => {
 	});
 
 	test("RTF code pages, headings, tables and Unicode escapes", async () => {
-		const dir = mkdtempSync(join(tmpdir(), "doc-to-markdown-rtf-"));
+		const dir = mkdtempSync(join(tmpdir(), "to-markdown-rtf-"));
 		const file = join(dir, "t.rtf");
 		await Bun.write(
 			file,
@@ -262,7 +262,7 @@ describe("other formats", () => {
 	});
 
 	test("MIME mail: encoded headers, quoted-printable, HTML-only parts and attachments", async () => {
-		const dir = mkdtempSync(join(tmpdir(), "doc-to-markdown-eml-"));
+		const dir = mkdtempSync(join(tmpdir(), "to-markdown-eml-"));
 		const file = join(dir, "m.eml");
 		await Bun.write(
 			file,
@@ -298,7 +298,7 @@ describe("other formats", () => {
 
 describe("saved HTML page", () => {
 	test("visible text as Markdown sections, without scripts, styles, menus or hidden anchors", async () => {
-		const dir = mkdtempSync(join(tmpdir(), "doc-to-markdown-html-"));
+		const dir = mkdtempSync(join(tmpdir(), "to-markdown-html-"));
 		const file = join(dir, "page.html");
 		await Bun.write(
 			file,
@@ -505,13 +505,13 @@ describe("review fixes by format", () => {
 	});
 
 	test("the cache key of a recording names the speech model; other formats ignore it", async () => {
-		const before = process.env["DOC_TO_MARKDOWN_WHISPER_MODEL"];
-		process.env["DOC_TO_MARKDOWN_WHISPER_MODEL"] = "/models/ggml-small-q5_1.bin";
+		const before = process.env["TO_MARKDOWN_WHISPER_MODEL"];
+		process.env["TO_MARKDOWN_WHISPER_MODEL"] = "/models/ggml-small-q5_1.bin";
 		const small = [await cacheKey("h", "media", "auto"), await cacheKey("h", "pdf", "auto")];
-		process.env["DOC_TO_MARKDOWN_WHISPER_MODEL"] = "/models/ggml-large-v3-turbo-q5_0.bin";
+		process.env["TO_MARKDOWN_WHISPER_MODEL"] = "/models/ggml-large-v3-turbo-q5_0.bin";
 		const turbo = [await cacheKey("h", "media", "auto"), await cacheKey("h", "pdf", "auto")];
-		if (before === undefined) delete process.env["DOC_TO_MARKDOWN_WHISPER_MODEL"];
-		else process.env["DOC_TO_MARKDOWN_WHISPER_MODEL"] = before;
+		if (before === undefined) delete process.env["TO_MARKDOWN_WHISPER_MODEL"];
+		else process.env["TO_MARKDOWN_WHISPER_MODEL"] = before;
 		expect(small[0]).not.toBe(turbo[0]);
 		expect(small[1]).toBe(turbo[1]);
 	});
@@ -592,11 +592,11 @@ test.skipIf(!speechReady)("a video without an audio track says so", async () => 
 	const file = join(work, "silent.mp4");
 	const made = Bun.spawnSync(["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=black:s=64x64:d=1", "-an", "-y", file]);
 	if (made.exitCode !== 0) return;
-	const before = process.env["DOC_TO_MARKDOWN_WHISPER_MODEL"];
+	const before = process.env["TO_MARKDOWN_WHISPER_MODEL"];
 	// Any existing file passes the model check; ffmpeg fails before whisper runs.
-	process.env["DOC_TO_MARKDOWN_WHISPER_MODEL"] = file;
+	process.env["TO_MARKDOWN_WHISPER_MODEL"] = file;
 	const out = await run([file]).catch((e: Error) => e.message);
-	if (before === undefined) delete process.env["DOC_TO_MARKDOWN_WHISPER_MODEL"];
-	else process.env["DOC_TO_MARKDOWN_WHISPER_MODEL"] = before;
+	if (before === undefined) delete process.env["TO_MARKDOWN_WHISPER_MODEL"];
+	else process.env["TO_MARKDOWN_WHISPER_MODEL"] = before;
 	expect(out).toBe("the video has no audio track, so there is no speech to transcribe");
 }, 30000);

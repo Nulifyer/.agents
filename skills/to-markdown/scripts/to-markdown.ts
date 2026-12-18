@@ -15,7 +15,7 @@ const MAX_INPUT = 512 * 1024 * 1024;
 const CACHE_ENTRIES = 100;
 const MIN_BUDGET = 200;
 
-const USAGE = `Usage: bun scripts/doc-to-markdown.ts <file> [options]
+const USAGE = `Usage: bun scripts/to-markdown.ts <file> [options]
   --part SPEC     pages, slides, sections or sheets: 3, 2-5, 1,4, 7- or a sheet name (alias --pages)
   --range A1:H50  cells of a sheet (with --part NAME, or the first sheet)
   --find TEXT     matching lines or cells, case-insensitive
@@ -155,11 +155,11 @@ async function convert(bytes: Uint8Array, format: Format, ext: string, o: Option
 }
 
 export function cacheRoot(): string {
-	const env = process.env["DOC_TO_MARKDOWN_CACHE_DIR"];
+	const env = process.env["TO_MARKDOWN_CACHE_DIR"];
 	if (env) return resolve(env);
-	if (process.platform === "win32") return join(process.env["LOCALAPPDATA"] ?? join(homedir(), "AppData", "Local"), "doc-to-markdown");
-	if (process.platform === "darwin") return join(homedir(), "Library", "Caches", "doc-to-markdown");
-	return join(process.env["XDG_CACHE_HOME"] ?? join(homedir(), ".cache"), "doc-to-markdown");
+	if (process.platform === "win32") return join(process.env["LOCALAPPDATA"] ?? join(homedir(), "AppData", "Local"), "to-markdown");
+	if (process.platform === "darwin") return join(homedir(), "Library", "Caches", "to-markdown");
+	return join(process.env["XDG_CACHE_HOME"] ?? join(homedir(), ".cache"), "to-markdown");
 }
 
 // The cache folder name for one conversion. A transcript also depends on the speech model, so installing another model converts again.
@@ -260,7 +260,7 @@ if (import.meta.main) {
 	try {
 		console.log(await run(process.argv.slice(2)));
 	} catch (error) {
-		console.error(`doc-to-markdown: ${error instanceof Error ? error.message : String(error)}`);
+		console.error(`to-markdown: ${error instanceof Error ? error.message : String(error)}`);
 		process.exitCode = 1;
 	}
 }

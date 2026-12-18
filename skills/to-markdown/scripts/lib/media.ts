@@ -18,7 +18,7 @@ const MAX_SECONDS = 4 * 3600;
 
 export const modelFile = (cacheRoot: string, name: SpeechModel): string => join(cacheRoot, "models", SPEECH_MODELS[name].file);
 // The override wins, then turbo if it was downloaded, then small.
-export const modelPath = (cacheRoot: string): string => process.env["DOC_TO_MARKDOWN_WHISPER_MODEL"] ?? [modelFile(cacheRoot, "turbo"), modelFile(cacheRoot, "small")].find((f) => existsSync(f)) ?? modelFile(cacheRoot, "small");
+export const modelPath = (cacheRoot: string): string => process.env["TO_MARKDOWN_WHISPER_MODEL"] ?? [modelFile(cacheRoot, "turbo"), modelFile(cacheRoot, "small")].find((f) => existsSync(f)) ?? modelFile(cacheRoot, "small");
 
 const tool = (name: string, hint: string): string => {
 	const path = Bun.which(name);
@@ -56,7 +56,7 @@ export async function readMedia(path: string, video: boolean, cacheRoot: string)
 	const model = modelPath(cacheRoot);
 	if (!existsSync(model)) throw new Error(`the speech model is missing: run bun run setup:speech at the repository root (downloads ${Math.round(SPEECH_MODELS.small.size / 1e6)} MB once)`);
 	const label = Object.values(SPEECH_MODELS).find((m) => model.endsWith(m.file))?.label ?? "whisper";
-	const dir = await mkdtemp(join(tmpdir(), "doc-to-markdown-media-"));
+	const dir = await mkdtemp(join(tmpdir(), "to-markdown-media-"));
 	try {
 		const wav = join(dir, "audio.wav");
 		const log = await exec([ffmpeg, "-hide_banner", "-nostdin", "-i", path, "-vn", "-ac", "1", "-ar", "16000", "-t", String(MAX_SECONDS), "-f", "wav", wav]).catch((error: unknown) => {

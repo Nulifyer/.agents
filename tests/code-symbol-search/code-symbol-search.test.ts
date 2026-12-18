@@ -438,8 +438,8 @@ items.map(item => item.label === "Mapped send");
     const cases = [
       ["rows.csv", "id,name\n1,a\n", "schema-peek"],
       ["guide.md", "# Title\n", "rg -n"],
-      ["report.pdf", "%PDF-1.4\n", "doc-to-markdown"],
-      ["slides.pptx", "PK\u0003\u0004", "doc-to-markdown"],
+      ["report.pdf", "%PDF-1.4\n", "to-markdown"],
+      ["slides.pptx", "PK\u0003\u0004", "to-markdown"],
       ["artifact", "\u007fELF\u0002\u0001", "binary-peek"],
     ] as const;
     for (const [name, content, pointer] of cases) {

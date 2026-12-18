@@ -25,10 +25,10 @@ function refusal(name: string, magic: string): Error | undefined {
     return new Error(`${basename(name)} is a binary: use the binary-peek skill`);
   }
   if (magic.startsWith("%PDF-") || DOCUMENT_EXTENSIONS.has(extension) || (magic.startsWith("PK\x03\x04") && extension !== ".xlsx")) {
-    return new Error(`${basename(name)} is a document or archive: use the doc-to-markdown skill (--contents lists its outline)`);
+    return new Error(`${basename(name)} is a document or archive: use the to-markdown skill (--contents lists its outline)`);
   }
   if ([".html", ".htm", ".xhtml"].includes(extension)) {
-    return new Error(`${basename(name)} is HTML: use the doc-to-markdown skill to read it as Markdown`);
+    return new Error(`${basename(name)} is HTML: use the to-markdown skill to read it as Markdown`);
   }
   if ([".md", ".mdx", ".markdown"].includes(extension)) {
     return new Error(`Markdown is not read here; list its headings with rg -n '^#{1,6} ' ${basename(name)}`);

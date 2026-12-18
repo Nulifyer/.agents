@@ -108,7 +108,7 @@ export async function main(args = process.argv.slice(2)): Promise<string> {
   const format = cli.format ?? detectFormat(bytes);
   if (!format) {
     const kind = identify(bytes);
-    if (kind === "pdf" || kind === "zip") return `${kind} bytes=${bytes.length}: not parsed. Documents belong to doc-to-markdown; --strings and --hex still work`;
+    if (kind === "pdf" || kind === "zip") return `${kind} bytes=${bytes.length}: not parsed. Documents belong to to-markdown; --strings and --hex still work`;
     if (kind === "sqlite") return `sqlite bytes=${bytes.length}: not parsed. Use the schema-peek skill for its tables`;
     return `${kind ?? "unknown format"} bytes=${bytes.length}: not parsed; --strings and --hex still work`;
   }

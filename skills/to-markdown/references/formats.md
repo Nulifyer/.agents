@@ -17,7 +17,7 @@
 
 OCR uses English data from tesseract.js. Other scripts come out poorly.
 
-Speech needs `ffmpeg` and `whisper-cli` (from whisper.cpp) on PATH, plus a model that `bun run setup:speech` at the repository root downloads once: `small` (190 MB, the default) or `bun run setup:speech turbo` (large-v3-turbo, 574 MB). Turbo is used when present; on a CPU it runs near real time, so prefer it only with a GPU build of whisper.cpp. Set `DOC_TO_MARKDOWN_WHISPER_MODEL` to use another whisper.cpp model file.
+Speech needs `ffmpeg` and `whisper-cli` (from whisper.cpp) on PATH, plus a model that `bun run setup:speech` at the repository root downloads once: `small` (190 MB, the default) or `bun run setup:speech turbo` (large-v3-turbo, 574 MB). Turbo is used when present; on a CPU it runs near real time, so prefer it only with a GPU build of whisper.cpp. Set `TO_MARKDOWN_WHISPER_MODEL` to use another whisper.cpp model file.
 
 Rendered pages fit Claude's image limit for current models: at most 2,576 px on the long edge and 4,784 image tokens. Older models scale them down further. Rendering works on PDF, EPUB, and PNG, JPEG, TIFF, BMP and GIF images. It does not work on WebP images or Office files.
 

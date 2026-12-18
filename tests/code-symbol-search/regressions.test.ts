@@ -249,7 +249,7 @@ describe("CLI errors say what failed and what to try", () => {
     writeFileSync(join(root, "p.png"), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0]));
     await expect(main([join(root, "x.ts")])).rejects.toThrow("binary file, not source code: use the binary-peek skill");
     const png = await main([join(root, "p.png")]).then(() => "", (error: Error) => error.message);
-    expect(png).toEndWith("p.png: image, not source code. If it is a document scan, use the doc-to-markdown skill");
+    expect(png).toEndWith("p.png: image, not source code. If it is a document scan, use the to-markdown skill");
     expect(png).not.toContain("typescript");
     await expect(main([join(root, "missing.ts")])).rejects.toThrow("no such file or folder. Check the path");
     await expect(main([join(root, "c.ts"), "-m", "a\nb"])).rejects.toThrow("Invalid -m regex: it contains a line break");

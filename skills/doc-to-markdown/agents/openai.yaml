@@ -1,4 +1,0 @@
-interface:
-  display_name: "Doc to Markdown"
-  short_description: "Read PDFs, Office files, email, scans and recordings"
-  default_prompt: "Use $doc-to-markdown to read this document."

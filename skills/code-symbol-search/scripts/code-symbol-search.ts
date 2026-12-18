@@ -59,17 +59,17 @@ export function pointerFor(name: string, header: Uint8Array): string {
     return "binary file: use the binary-peek skill";
   }
   if (magic.startsWith("%PDF") || [".pdf", ".docx", ".doc", ".pptx", ".ppt", ".xls", ".odt", ".odp", ".ods", ".epub", ".rtf", ".eml", ".msg"].includes(extension)) {
-    return "document: use the doc-to-markdown skill (--contents lists its outline)";
+    return "document: use the to-markdown skill (--contents lists its outline)";
   }
   if ([".csv", ".tsv", ".jsonl", ".ndjson", ".xml", ".xlsx", ".sqlite", ".sqlite3", ".db", ".graphql", ".gql", ".proto"].includes(extension) || basename(name).startsWith(".env")) {
     return "data, contract or database: use the schema-peek skill";
   }
   if ([".md", ".mdx", ".markdown"].includes(extension)) return `Markdown: list headings with rg -n '^#{1,6} ' ${basename(name)}`;
   if ([".png", ".jpg", ".jpeg", ".gif", ".bmp", ".tif", ".tiff", ".webp", ".heic"].includes(extension)) {
-    return "image, not source code. If it is a document scan, use the doc-to-markdown skill";
+    return "image, not source code. If it is a document scan, use the to-markdown skill";
   }
   if ([".mp3", ".wav", ".m4a", ".flac", ".ogg", ".opus", ".mp4", ".mkv", ".mov", ".webm", ".avi"].includes(extension)) {
-    return "recording, not source code: use the doc-to-markdown skill to transcribe it";
+    return "recording, not source code: use the to-markdown skill to transcribe it";
   }
   if (header.subarray(0, 4096).includes(0)) return "binary file, not source code: use the binary-peek skill";
   return "not source code in a supported language. Search it with rg instead";

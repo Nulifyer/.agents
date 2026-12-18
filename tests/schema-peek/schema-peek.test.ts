@@ -97,9 +97,9 @@ describe("routing", () => {
     expect(route("postgres://user@host/db")).toEqual({ domain: "database" });
     expect(route("mariadb://user@host/db")).toEqual({ domain: "database" });
     expect(route("sqlserver://user@host/db")).toEqual({ domain: "database" });
-    expect(() => route("slides.pptx", "PK\x03\x04")).toThrow("doc-to-markdown");
+    expect(() => route("slides.pptx", "PK\x03\x04")).toThrow("to-markdown");
     expect(() => route("guide.md")).toThrow("rg -n");
-    expect(() => route("page.html")).toThrow("page.html is HTML: use the doc-to-markdown skill to read it as Markdown");
+    expect(() => route("page.html")).toThrow("page.html is HTML: use the to-markdown skill to read it as Markdown");
     expect(() => route("https://example.com/page.html")).toThrow("does not fetch URLs");
     expect(() => route("tool", "\x7fELF")).toThrow("binary-peek");
     expect(() => route("main.ts")).toThrow("code-symbol-search");
