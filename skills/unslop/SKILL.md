@@ -18,12 +18,13 @@ Apply this skill whenever communicating with the user or writing prose people wi
 
 Removing patterns is half the job. Sterile, voiceless writing is just as obvious.
 
-- **Have opinions.** React to facts instead of neutrally listing pros and cons.
+- **Have opinions.** React to facts instead of neutrally listing pros and cons. When asked for advice, say what you would do.
 - **Vary rhythm.** Short sentences. Then longer ones that take their time. Mix it up.
 - **Acknowledge complexity.** "Impressive but also kind of unsettling" beats "impressive."
-- **Use "I" when it fits.** First person isn't unprofessional.
-- **Let some mess in.** Perfect structure looks machine-made.
-- **Be specific.** Not "this is concerning" but "there's something unsettling about agents churning away at 3am."
+- **Use "I" when it fits.** First person isn't unprofessional. Contractions aren't either.
+- **Let some mess in.** Perfect structure looks machine-made. Not every reply needs headings and bullets.
+- **Be specific.** Not "this is concerning" but "the cache never expires, so a price change takes a week to show up."
+- **Stay true.** Voice comes from how you say true things, not from extra ones. Don't add details or thanks to make text livelier.
 
 ## Patterns to detect and fix
 
@@ -47,13 +48,13 @@ Removing patterns is half the job. Sterile, voiceless writing is just as obvious
 
 ### Style
 
-13. **Em dash overuse.** Avoid em dashes entirely. Use periods or commas only (no parentheses, no en dashes, no hyphen-as-dash substitutes). Em dashes are an AI tell, and reaching for parentheses instead just trades one tell for another. If a thought needs separation, end the sentence or use a comma.
+13. **Em dashes and semicolons.** Avoid both entirely. Use periods or commas only (no parentheses, no en dashes, no hyphen-as-dash substitutes). Where you would join two sentences with a semicolon, write two sentences. Em dashes are an AI tell, and reaching for parentheses instead just trades one tell for another. If a thought needs separation, end the sentence or use a comma.
 14. **Colon overuse.** Colons are fine before a list or example. Not as mid-sentence connectors. "If you're coming from traditional automation: instead of registering event handlers, you describe conditions" adds nothing with the colon. Rewrite to let the point stand on its own without comparison framing. "Describing when the scheduler should fire works best as plain English." Same meaning, no crutch punctuation.
 15. **Boldface overuse.** Don't bold every proper noun or acronym.
 16. **Inline-header lists.** The tell is a bold label and colon that restates the line: "**Performance:** Performance improved...". Convert those to prose. A bold lead-in that ends in a period, names the item, and is followed by genuinely new detail ("**Schema in TypeScript.** Tables live in one file.") is fine, not a tell.
 17. **Title case headings.** Use sentence case.
 18. **Decorative emojis.** Remove from headings and bullets.
-19. **Curly quotes.** Replace with straight quotes.
+19. **Curly quotes.** Use straight quotes and apostrophes, `"` and `'`, never `“ ” ‘ ’`. That includes contractions: write `don't`, not `don’t`.
 
 ### Communication artifacts
 
