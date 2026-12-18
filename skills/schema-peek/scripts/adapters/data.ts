@@ -1,11 +1,17 @@
 import { basename, extname, posix } from "node:path";
 import { openZip } from "../../../../lib/zip.ts";
 import { attr, kids, parseXml } from "../../../../lib/xml.ts";
-import { decodeText, lineFinder, readTarget, requireAccess, type PeekNode, type PeekResult, type RenderOptions } from "../lib/core.ts";
-
-const MAX_DEPTH = 8;
-const ARRAY_SAMPLE = 64;
-const MAX_ITEMS = 256;
+import {
+  decodeText,
+  lineFinder,
+  MAX_NESTING,
+  nestingError,
+  readTarget,
+  requireAccess,
+  type PeekNode,
+  type PeekResult,
+  type RenderOptions,
+} from "../lib/core.ts";
 
 export const DATA_FORMATS = ["json", "jsonl", "yaml", "xml", "csv", "tsv", "env", "xlsx"] as const;
 export type DataFormat = (typeof DATA_FORMATS)[number];
@@ -31,56 +37,90 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value) && !(value instanceof Date);
 }
 
-/** Describes every value seen at one path, so later records refine types the first record left open. */
-function describe(values: unknown[], name: string | undefined, depth: number): PeekNode {
-  const node: PeekNode = { kind: "field", name };
-  const types = new Set<string>();
-  const records = values.filter(isRecord);
-  const arrays = values.filter(Array.isArray);
-  for (const value of values) if (!isRecord(value) && !Array.isArray(value)) types.add(valueType(value));
-  if (records.length) types.add("object");
-  if (depth >= MAX_DEPTH) {
-    if (arrays.length) types.add("array");
-    node.dataType = [...types].sort().join("|");
-    node.traits = ["depth-limited"];
-    return node;
-  }
-  if (arrays.length) {
-    const items: unknown[] = [];
-    let sampled = false;
-    for (const array of arrays) {
-      if (array.length > ARRAY_SAMPLE) sampled = true;
-      items.push(...array.slice(0, ARRAY_SAMPLE));
-      if (items.length >= MAX_ITEMS) {
-        sampled ||= array !== arrays.at(-1);
-        break;
-      }
+/** What the values at one path have in common. `height` counts the nesting levels below it, arrays included. */
+type Shape = { dataType: string; children?: PeekNode[]; height: number };
+
+/**
+ * Describes every value seen at one path, so later records refine types the first record left open. Every array item
+ * and record is read. A YAML alias makes one object appear at many paths. The shape of a set of objects is worked out
+ * once and shared by every path that reaches the same set, so aliases nested under many keys cost one description
+ * per distinct set, not one per path.
+ */
+function describer(): (values: unknown[], depth: number) => Shape {
+  const ids = new WeakMap<object, number>();
+  const shapes = new Map<string, Shape>();
+  let nextId = 0;
+  const id = (value: object): number => {
+    const found = ids.get(value);
+    if (found !== undefined) return found;
+    ids.set(value, nextId);
+    return nextId++;
+  };
+  const describe = (values: unknown[], depth: number): Shape => {
+    if (depth > MAX_NESTING) throw nestingError();
+    const types = new Set<string>();
+    const seen = new Set<object>();
+    const records: Record<string, unknown>[] = [];
+    const arrays: unknown[][] = [];
+    for (const value of values) {
+      if (isRecord(value)) {
+        if (!seen.has(value)) records.push(value);
+        seen.add(value);
+      } else if (Array.isArray(value)) {
+        if (!seen.has(value)) arrays.push(value);
+        seen.add(value);
+      } else types.add(valueType(value));
     }
-    const item = items.length ? describe(items, undefined, depth + 1) : undefined;
-    const itemType = item?.dataType ?? "unknown";
-    types.add(itemType.includes("|") ? `(${itemType})[]` : `${itemType}[]`);
-    if (item?.children?.length) node.children = item.children;
-    if (sampled) node.traits = [`sampled=${ARRAY_SAMPLE}`];
-  }
-  if (records.length) {
-    const keys = [...new Set(records.flatMap((record) => Object.keys(record)))];
-    const children = keys.map((key) => {
-      const present = records.filter((record) => Object.hasOwn(record, key));
-      const child = describe(present.map((record) => record[key]), key, depth + 1);
-      if (present.length < records.length) child.optional = true;
-      return child;
-    });
-    node.children = [...(node.children ?? []), ...children];
-  }
-  node.dataType = [...types].sort().join("|") || "unknown";
-  return node;
+    const key = `${[...types].sort().join(",")}|${records.map(id).join(",")}|${arrays.map(id).join(",")}`;
+    const known = shapes.get(key);
+    if (known) {
+      // As deep as describing it again would have gone.
+      if (depth + known.height > MAX_NESTING) throw nestingError();
+      return known;
+    }
+    if (records.length) types.add("object");
+    let children: PeekNode[] = [];
+    let height = 0;
+    if (arrays.length) {
+      const items: unknown[] = [];
+      for (const array of arrays) for (const item of array) items.push(item);
+      const item = items.length ? describe(items, depth + 1) : undefined;
+      const itemType = item?.dataType ?? "unknown";
+      types.add(itemType.includes("|") ? `(${itemType})[]` : `${itemType}[]`);
+      if (item) height = item.height + 1;
+      if (item?.children?.length) children = item.children;
+    }
+    if (records.length) {
+      // Values of each key in first-seen key order, collected in one pass over the records.
+      const byKey = new Map<string, unknown[]>();
+      for (const record of records) {
+        for (const [name, value] of Object.entries(record)) {
+          const present = byKey.get(name);
+          if (present) present.push(value);
+          else byKey.set(name, [value]);
+        }
+      }
+      const fields = [...byKey].map(([name, present]): PeekNode => {
+        const child = describe(present, depth + 1);
+        height = Math.max(height, child.height + 1);
+        const node: PeekNode = { kind: "field", name, dataType: child.dataType, children: child.children };
+        if (present.length < records.length) node.optional = true;
+        return node;
+      });
+      children = [...children, ...fields];
+    }
+    const shape: Shape = { dataType: [...types].sort().join("|") || "unknown", children: children.length ? children : undefined, height };
+    shapes.set(key, shape);
+    return shape;
+  };
+  return describe;
 }
 
 /** The root prints only when it is not a plain object; an object root's keys start at the left margin. */
-export function treeResult(format: string, value: unknown, incomplete = false): PeekResult {
-  const root = describe([value], "$", 0);
-  const nodes = root.dataType === "object" ? root.children ?? [] : [root];
-  return { format, access: "observed", nodes, incomplete };
+export function treeResult(format: string, value: unknown): PeekResult {
+  const root = describer()([value], 0);
+  const nodes = root.dataType === "object" ? root.children ?? [] : [{ kind: "field", name: "$", dataType: root.dataType, children: root.children }];
+  return { format, access: "observed", nodes };
 }
 
 function parseJson(source: string, description: string): unknown {
@@ -94,24 +134,35 @@ function parseJson(source: string, description: string): unknown {
 function parseYaml(source: string): unknown {
   try {
     return Bun.YAML.parse(source);
-  } catch {
-    throw new Error("Invalid YAML; source text was not included");
+  } catch (error) {
+    throw new Error(yamlErrorText(error, "Invalid YAML"));
   }
 }
 
-function parseDelimitedRecords(source: string, delimiter: string): string[][] {
-  const records: string[][] = [];
+/**
+ * Bun's YAML parser refuses a file whose aliases would expand to millions of nodes, such as a "billion laughs" file.
+ * That refusal gets its own message, since the file may be valid YAML. Neither message holds source text.
+ */
+export function yamlErrorText(error: unknown, invalid: string): string {
+  if (error instanceof Error && /excessive aliasing/i.test(error.message)) {
+    return "YAML aliases expand to too many nodes for Bun's YAML parser, which refuses the file; source text was not included";
+  }
+  return `${invalid}; source text was not included`;
+}
+
+/** Calls onRecord with each non-empty record, so a large file's rows need not all be held at once. */
+function parseDelimitedRecords(source: string, delimiter: string, onRecord: (fields: string[]) => void): void {
   let fields: string[] = [];
   let field = "";
   let quoted = false;
   const finish = () => {
     fields.push(field);
     while (fields.at(-1) === "") fields.pop();
-    if (fields.some((value) => value.length > 0)) records.push(fields);
+    if (fields.some((value) => value.length > 0)) onRecord(fields);
     fields = [];
     field = "";
   };
-  for (let index = 0; index < source.length && records.length <= ARRAY_SAMPLE; index++) {
+  for (let index = 0; index < source.length; index++) {
     const character = source[index];
     if (character === '"') {
       if (quoted && source[index + 1] === '"') {
@@ -127,7 +178,6 @@ function parseDelimitedRecords(source: string, delimiter: string): string[][] {
     } else field += character;
   }
   finish();
-  return records;
 }
 
 function textType(value: string): string {
@@ -155,24 +205,34 @@ function looksLikeDataRow(cells: string[]): boolean {
 }
 
 function delimitedResult(format: "csv" | "tsv", source: string, header: boolean): PeekResult {
-  const parsed = parseDelimitedRecords(source, format === "tsv" ? "\t" : ",").slice(0, ARRAY_SAMPLE + 1);
-  if (parsed.length === 0) return { format, access: "observed", nodes: [] };
-  const first = parsed[0] as string[];
-  const records = parsed.slice(header ? 1 : 0);
-  const width = Math.max(first.length, ...records.map((record) => record.length));
+  let first: string[] | undefined;
+  let rows = 0;
+  const columnTypes: Set<string>[] = [];
+  // A row shorter than another has empty cells at its end, typed null like empty cells within it.
+  const column = (index: number): Set<string> => {
+    while (columnTypes.length <= index) columnTypes.push(new Set(rows ? ["null"] : []));
+    return columnTypes[index] as Set<string>;
+  };
+  parseDelimitedRecords(source, format === "tsv" ? "\t" : ",", (record) => {
+    const isHeader = first === undefined && header;
+    first ??= record;
+    if (isHeader) return;
+    for (let index = 0; index < Math.max(record.length, columnTypes.length); index++) column(index).add(textType(record[index] ?? ""));
+    rows++;
+  });
+  if (first === undefined) return { format, access: "observed", nodes: [] };
+  const width = Math.max(first.length, columnTypes.length);
+  column(width - 1);
   const dataRow = header && looksLikeDataRow(first);
   let dataLikeHeader = dataRow;
   const nodes = Array.from({ length: width }, (_, index): PeekNode => {
-    const types = [...new Set(records.map((record) => textType(record[index] ?? "")))].sort();
-    const cell = header ? first[index] ?? "" : "";
+    const types = [...(columnTypes[index] ?? [])].sort();
+    const cell = header ? first?.[index] ?? "" : "";
     const dataLike = dataRow || looksNumeric(cell);
     dataLikeHeader ||= dataLike;
     return { kind: "column", name: cell && !dataLike ? cell : `column_${index + 1}`, dataType: types.join("|") || "unknown" };
   });
-  const notes = [
-    ...(records.length >= ARRAY_SAMPLE ? [`sampled ${ARRAY_SAMPLE} rows`] : []),
-    ...(dataLikeHeader ? ["first row read as header: --no-header if it is data"] : []),
-  ];
+  const notes = dataLikeHeader ? ["first row read as header: --no-header if it is data"] : [];
   return { format, access: "observed", nodes, notes: notes.length ? notes : undefined };
 }
 
@@ -225,7 +285,7 @@ function xmlResult(source: string): PeekResult {
   const lineAt = lineFinder(source);
   const roots: PeekNode[] = [];
   const rootElements = new Set<string>();
-  const stack: Array<{ name: string; node?: PeekNode; childElements: Set<string> }> = [];
+  const stack: Array<{ name: string; node: PeekNode; childElements: Set<string> }> = [];
   let incomplete = false;
   for (const match of source.matchAll(/<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<\?[\s\S]*?\?>|<![^>]*>|<\/?(?:[^>"']|"[^"]*"|'[^']*')+>/g)) {
     const token = match[0];
@@ -247,20 +307,18 @@ function xmlResult(source: string): PeekResult {
     const seen = parentFrame?.childElements ?? rootElements;
     const repeated = seen.has(elementName);
     seen.add(elementName);
-    let node: PeekNode | undefined;
-    if (stack.length < MAX_DEPTH) {
-      node = siblings.find((candidate) => candidate.kind === "element" && candidate.name === elementName);
-      if (!node) {
-        node = { kind: "element", name: elementName, locator: { type: "line", start: lineAt(match.index) } };
-        siblings.push(node);
-      } else if (repeated) node.traits = ["repeated"];
-      for (const attributeName of xmlAttributeNames(opening[2] ?? "")) {
-        node.children ??= [];
-        if (!node.children.some((child) => child.kind === "attribute" && child.name === attributeName)) {
-          node.children.push({ kind: "attribute", name: attributeName });
-        }
+    if (stack.length >= MAX_NESTING) throw nestingError();
+    let node = siblings.find((candidate) => candidate.kind === "element" && candidate.name === elementName);
+    if (!node) {
+      node = { kind: "element", name: elementName, locator: { type: "line", start: lineAt(match.index) } };
+      siblings.push(node);
+    } else if (repeated) node.traits = ["repeated"];
+    for (const attributeName of xmlAttributeNames(opening[2] ?? "")) {
+      node.children ??= [];
+      if (!node.children.some((child) => child.kind === "attribute" && child.name === attributeName)) {
+        node.children.push({ kind: "attribute", name: attributeName });
       }
-    } else incomplete = true;
+    }
     if (!/\/\s*>$/.test(token)) stack.push({ name: elementName, node, childElements: new Set() });
   }
   if (stack.length > 0) incomplete = true;
@@ -338,6 +396,6 @@ export async function peekData(
   if (resolved === "json") return treeResult("json", parseJson(source, "JSON"));
   if (resolved === "yaml") return treeResult("yaml", parseYaml(source));
   const lines = source.split(/\r?\n/).filter((line) => line.trim());
-  const records = lines.slice(0, ARRAY_SAMPLE).map((line, index) => parseJson(line, `JSONL record ${index + 1}`));
-  return treeResult("jsonl", records, lines.length > ARRAY_SAMPLE);
+  const records = lines.map((line, index) => parseJson(line, `JSONL record ${index + 1}`));
+  return treeResult("jsonl", records);
 }

@@ -16,6 +16,7 @@ import {
   renderPeek,
 } from "./lib/core.ts";
 import { parseAs, type Route, routeTarget } from "./lib/route.ts";
+import { selectPath } from "./lib/select.ts";
 
 const USAGE = `Usage: schema-peek <file|database-url-without-password> [options]
        schema-peek - <name.ext> [options]   (input on stdin)
@@ -23,11 +24,12 @@ const USAGE = `Usage: schema-peek <file|database-url-without-password> [options]
 --as data|api|database|<data format>  when the name does not tell
 --url-env VAR    postgres://, mysql://, mariadb:// or sqlserver:// URL from an environment variable
 --conn NAME      saved sqlgo connection (needs sqlgo)
--s <table>       one database table or view
+-s <table|path>  a database table or view, or the part of a file to describe: its printed names
+                 joined with dots, such as orders.sku. Quote a name with a dot: "v1.2".GET
 --no-header      CSV or TSV without a header row
 --names show|hash|omit  --access declared|metadata|observed  -o <tokens> (default ${DEFAULT_OUTPUT_TOKENS})`;
 
-type Cli = { target: string; virtualName?: string; as?: Route; table?: string; server?: DatabaseTarget; header: boolean; options: RenderOptions };
+type Cli = { target: string; virtualName?: string; as?: Route; select?: string; server?: DatabaseTarget; header: boolean; options: RenderOptions };
 
 /**
  * True for a URL that holds a password, in the userinfo as in postgres://user:secret@host/db, or in the query as in
@@ -54,7 +56,7 @@ function parseArgs(args: string[]): Cli | undefined {
   const positional: string[] = [];
   const options: RenderOptions = { maxOutput: DEFAULT_OUTPUT_TOKENS, names: "show" };
   let as: Route | undefined;
-  let table: string | undefined;
+  let select: string | undefined;
   let server: DatabaseTarget | undefined;
   let header = true;
   for (let index = 0; index < args.length; index++) {
@@ -66,7 +68,7 @@ function parseArgs(args: string[]): Cli | undefined {
     };
     if (argument === "-h" || argument === "--help") return undefined;
     else if (argument === "--as") as = parseAs(value());
-    else if (argument === "-s") table = value();
+    else if (argument === "-s") select = value();
     else if (argument === "--conn") server = { conn: value() };
     else if (argument === "--url-env") {
       const variable = value();
@@ -95,12 +97,12 @@ function parseArgs(args: string[]): Cli | undefined {
   if (server) {
     if (target) throw new Error("--conn and --url-env take no file or URL argument");
     if (as && as.domain !== "database") throw new Error("--conn and --url-env read databases only");
-    return { target: "", as: { domain: "database" }, table, server, header, options };
+    return { target: "", as: { domain: "database" }, select, server, header, options };
   }
   if (!target) throw new Error(USAGE);
   if (extra || (virtualName && target !== "-")) throw new Error(`Unexpected argument ${extra ?? virtualName}`);
   if (target === "-" && !virtualName) throw new Error("stdin needs a filename that names its format, such as - data.json");
-  return { target, virtualName, as, table, header, options };
+  return { target, virtualName, as, select, header, options };
 }
 
 /** First 4 KB of a local file, for magic bytes and contract sniffing. Declared access reads nothing before routing. */
@@ -123,7 +125,6 @@ export async function main(args = process.argv.slice(2)): Promise<string> {
   if (!cli) return USAGE;
   const name = cli.virtualName ?? cli.target;
   const route = cli.as ?? routeTarget(cli.target, name, await head(cli), cli.options.access);
-  if (cli.table !== undefined && route.domain !== "database") throw new Error("-s applies to database targets");
   if (!cli.header && !(route.domain === "data" && [undefined, "csv", "tsv"].includes(route.format))) {
     throw new Error("--no-header applies to CSV and TSV");
   }
@@ -133,8 +134,9 @@ export async function main(args = process.argv.slice(2)): Promise<string> {
   else {
     if (cli.target === "-") throw new Error("Databases cannot be read from stdin");
     const target = cli.server ?? (isServerUrl(cli.target) ? { url: cli.target } : { file: cli.target });
-    result = await peekDatabase(target, cli.table, cli.options);
+    result = await peekDatabase(target, cli.select, cli.options);
   }
+  if (cli.select !== undefined && route.domain !== "database") result = selectPath(result, cli.select, cli.options);
   return renderPeek(result, cli.options);
 }
 

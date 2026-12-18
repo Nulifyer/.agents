@@ -20,6 +20,8 @@ Pass the access the user allowed as `--access`. The script then refuses any inpu
 
 Line numbers, byte ranges, cell ranges and types stay visible in every mode.
 
+Under `--names hash`, `-s` matches only the hashes the output prints, and its `path=` and errors show hashes too. An `-s` error lists the names where the path stopped matching, never values.
+
 ## What is never printed
 
 Record and cell values, examples, enum literals, defaults, check expressions, statistics, row counts, and comments.

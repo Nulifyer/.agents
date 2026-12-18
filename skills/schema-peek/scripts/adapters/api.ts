@@ -1,7 +1,19 @@
 // biome-ignore-all lint/complexity/useLiteralKeys: TypeScript requires bracket access for schema dictionaries.
 import { basename, extname } from "node:path";
-import { accessAllows, decodeText, lineFinder, readTarget, requireAccess, type PeekNode, type PeekResult, type RenderOptions } from "../lib/core.ts";
-import { treeResult } from "./data.ts";
+import {
+  accessAllows,
+  decodeText,
+  lineFinder,
+  MAX_NESTING,
+  nestingError,
+  readTarget,
+  requireAccess,
+  type PeekNode,
+  type PeekResult,
+  type RenderOptions,
+  TYPE_TEXT_SHOWN,
+} from "../lib/core.ts";
+import { treeResult, yamlErrorText } from "./data.ts";
 
 type ObjectValue = Record<string, unknown>;
 
@@ -17,36 +29,96 @@ function refName(schema: ObjectValue): string | undefined {
   return string(schema["$ref"])?.split("/").at(-1);
 }
 
-function schemaType(schema: ObjectValue): string {
+/**
+ * Type text of a schema object. A YAML alias can put one schema under many names or in a oneOf many times over, so
+ * each object's text is worked out once. Text past what prints is dropped, so a type built from nested aliases stays
+ * short. Whitespace is collapsed first, as printing does, so what prints does not change. `union` says whether the
+ * whole text has a |, which decides the parentheses an array type gets.
+ */
+type TypeText = { text: string; union: boolean; height: number };
+const typeTexts = new WeakMap<ObjectValue, TypeText>();
+const TYPE_TEXT_KEPT = TYPE_TEXT_SHOWN * 2;
+
+function typeLeaf(value: string, height = 0): TypeText {
+  const text = [...value].map((character) => (character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127 ? " " : character)).join("").replace(/\s+/g, " ");
+  return { text: text.slice(0, TYPE_TEXT_KEPT), union: text.includes("|"), height };
+}
+
+/** A $ref is printed by name and never followed, so only nesting written out in full, or a YAML alias, goes deep. */
+function schemaType(schema: ObjectValue, depth = 0): TypeText {
+  if (depth > MAX_NESTING) throw nestingError();
+  const known = typeTexts.get(schema);
+  if (known) {
+    if (depth + known.height > MAX_NESTING) throw nestingError();
+    return known;
+  }
+  const result = schemaTypeOnce(schema, depth);
+  typeTexts.set(schema, result);
+  return result;
+}
+
+function schemaTypeOnce(schema: ObjectValue, depth: number): TypeText {
   const reference = refName(schema);
-  if (reference) return reference;
+  if (reference) return typeLeaf(reference);
   const type = schema["type"];
   const items = object(schema["items"]);
   if (type === "array" || (!type && items)) {
-    const itemType = items ? schemaType(items) : "unknown";
-    return itemType.includes("|") ? `(${itemType})[]` : `${itemType}[]`;
+    const item = items ? schemaType(items, depth + 1) : typeLeaf("unknown", -1);
+    const text = item.union ? `(${item.text})[]` : `${item.text}[]`;
+    return { text: text.slice(0, TYPE_TEXT_KEPT), union: item.union, height: item.height + 1 };
   }
-  if (typeof type === "string") return type;
-  if (Array.isArray(type)) return type.filter((item): item is string => typeof item === "string").join("|");
+  if (typeof type === "string") return typeLeaf(type);
+  if (Array.isArray(type)) return typeLeaf(type.filter((item): item is string => typeof item === "string").join("|"));
   for (const combinator of ["oneOf", "anyOf", "allOf"]) {
     const options = schema[combinator];
-    if (Array.isArray(options)) return options.map((option) => schemaType(object(option) ?? {})).join(combinator === "allOf" ? "&" : "|");
+    if (!Array.isArray(options)) continue;
+    const separator = combinator === "allOf" ? "&" : "|";
+    let text = "";
+    let union = separator === "|" && options.length > 1;
+    let height = 0;
+    for (const [index, option] of options.entries()) {
+      const part = schemaType(object(option) ?? {}, depth + 1);
+      height = Math.max(height, part.height + 1);
+      union ||= part.union;
+      if (text.length <= TYPE_TEXT_KEPT) text += (index ? separator : "") + part.text;
+    }
+    return { text: text.slice(0, TYPE_TEXT_KEPT), union, height };
   }
-  return object(schema["properties"]) ? "object" : "unknown";
+  return typeLeaf(object(schema["properties"]) ? "object" : "unknown");
 }
 
-/** Properties of an object schema, or of an array's item schema, as children. */
-function schemaChildren(schema: ObjectValue, depth: number): PeekNode[] | undefined {
+/**
+ * Properties of an object schema, or of an array's item schema, as children. One list per schema object, shared by
+ * every alias of it, with the nesting levels below it.
+ */
+const childLists = new WeakMap<ObjectValue, { children?: PeekNode[]; height: number }>();
+
+function schemaChildren(schema: ObjectValue, depth: number): { children?: PeekNode[]; height: number } {
+  const known = childLists.get(schema);
+  if (known) {
+    if (depth + known.height - 1 > MAX_NESTING) throw nestingError();
+    return known;
+  }
   const target = object(schema["items"]) && !object(schema["properties"]) ? object(schema["items"]) ?? {} : schema;
   const properties = object(target["properties"]);
-  if (!properties || depth >= 8) return undefined;
+  if (!properties) return { height: 0 };
+  if (depth > MAX_NESTING) throw nestingError();
   const requiredValue = target["required"];
   const required = new Set(Array.isArray(requiredValue) ? requiredValue.filter((item): item is string => typeof item === "string") : []);
-  return Object.entries(properties).map(([key, value]) => schemaNode("field", key, object(value) ?? {}, required.has(key), depth + 1));
+  let height = 1;
+  const children = Object.entries(properties).map(([key, value]) => {
+    const property = object(value) ?? {};
+    const below = schemaChildren(property, depth + 1);
+    height = Math.max(height, below.height + 1);
+    return { kind: "field", name: key, dataType: schemaType(property).text, optional: !required.has(key) || undefined, children: below.children };
+  });
+  const result = { children, height };
+  childLists.set(schema, result);
+  return result;
 }
 
 function schemaNode(kind: string, name: string | undefined, schema: ObjectValue, required: boolean, depth = 0): PeekNode {
-  return { kind, name, dataType: schemaType(schema), optional: !required || undefined, children: schemaChildren(schema, depth) };
+  return { kind, name, dataType: schemaType(schema).text, optional: !required || undefined, children: schemaChildren(schema, depth).children };
 }
 
 const METHODS = new Set(["get", "put", "post", "delete", "options", "head", "patch", "trace", "query"]);
@@ -60,10 +132,10 @@ function parameterNode(value: unknown): PeekNode {
   return {
     kind: "parameter",
     name: string(parameter["name"]),
-    dataType: schemaType(schema),
+    dataType: schemaType(schema).text,
     optional: parameter["required"] !== true || undefined,
     traits: location ? [location] : undefined,
-    children: location === "body" ? schemaChildren(schema, 0) : undefined,
+    children: location === "body" ? schemaChildren(schema, 0).children : undefined,
   };
 }
 
@@ -248,7 +320,8 @@ function graphQlResult(source: string): PeekResult {
 const PROTO_FIELD = /^\s*(repeated\s+|optional\s+|required\s+)?([.\w]+(?:\s*<[^>]*>)?)\s+(\w+)\s*=\s*\d+/;
 
 /** One message, enum, oneof or service body, with nested declarations as children. */
-function protoBody(syntax: string, open: number, close: number, kind: string, lineAt: (index: number) => number, state: { incomplete: boolean }): { children: PeekNode[]; members: number } {
+function protoBody(syntax: string, open: number, close: number, kind: string, lineAt: (index: number) => number, state: { incomplete: boolean }, depth: number): { children: PeekNode[]; members: number } {
+  if (depth > MAX_NESTING) throw nestingError();
   const { list, incomplete } = statements(syntax.slice(open + 1, close), open + 1);
   if (incomplete) state.incomplete = true;
   const children: PeekNode[] = [];
@@ -257,7 +330,7 @@ function protoBody(syntax: string, open: number, close: number, kind: string, li
     const first = statement.start + statement.text.search(/\S|$/);
     const declaration = statement.open !== undefined ? /^\s*(message|enum|oneof)\s+(\w+)\s*$/.exec(statement.text) : null;
     if (declaration && statement.close !== undefined) {
-      children.push(protoNode(syntax, declaration[1] as string, declaration[2] as string, first, statement.open as number, statement.close, lineAt, state));
+      children.push(protoNode(syntax, declaration[1] as string, declaration[2] as string, first, statement.open as number, statement.close, lineAt, state, depth + 1));
       continue;
     }
     if (kind === "service") {
@@ -282,8 +355,8 @@ function protoBody(syntax: string, open: number, close: number, kind: string, li
   return { children, members };
 }
 
-function protoNode(syntax: string, kind: string, name: string, start: number, open: number, close: number, lineAt: (index: number) => number, state: { incomplete: boolean }): PeekNode {
-  const { children, members } = protoBody(syntax, open, close, kind, lineAt, state);
+function protoNode(syntax: string, kind: string, name: string, start: number, open: number, close: number, lineAt: (index: number) => number, state: { incomplete: boolean }, depth = 0): PeekNode {
+  const { children, members } = protoBody(syntax, open, close, kind, lineAt, state, depth);
   const locator = { type: "line" as const, start: lineAt(start) };
   if (kind === "enum") return { kind, name, traits: members ? [`members=${members}`] : undefined, locator };
   return { kind, name, locator, children };
@@ -331,8 +404,8 @@ export async function peekApi(path: string, virtualName: string | undefined, opt
   let parsed: unknown;
   try {
     parsed = extension === ".json" ? JSON.parse(source) : Bun.YAML.parse(source);
-  } catch {
-    throw new Error("Invalid API contract syntax; source text was not included");
+  } catch (error) {
+    throw new Error(yamlErrorText(error, "Invalid API contract syntax"));
   }
   const root = object(parsed);
   if (root && isOpenApi(root)) return openApiResult(root);

@@ -27,6 +27,8 @@ export type PeekResult = {
   nodes: PeekNode[];
   incomplete?: boolean;
   notes?: string[];
+  /** The -s path of the part shown, as printed names. */
+  path?: string;
 };
 
 export type RenderOptions = {
@@ -40,8 +42,18 @@ export const DEFAULT_OUTPUT_TOKENS = 400;
 export const MIN_OUTPUT_TOKENS = 50;
 export const MAX_OUTPUT_TOKENS = 40_000;
 
+/**
+ * Nesting at which a walk stops with an error. No real document nests this deep, but a hostile one can, and a YAML
+ * alias can even refer to itself. Without it a walk would overflow the stack or never end.
+ */
+export const MAX_NESTING = 1_000;
+
+export function nestingError(): Error {
+  return new Error(`Nested more than ${MAX_NESTING.toLocaleString()} levels deep, or a YAML alias refers to itself`);
+}
+
 /** Kinds that print without a kind word, as `name: type`. */
-const FIELD_KINDS = new Set(["field", "column", "key", "parameter", "element", "attribute", ""]);
+export const FIELD_KINDS = new Set(["field", "column", "key", "parameter", "element", "attribute", ""]);
 
 export function safeText(value: string, maximum = 100): string {
   const printable = [...value].map((character) => {
@@ -71,8 +83,11 @@ function withoutLiterals(value: string): string {
   return value.replace(/\b(enum|set)\s*\([\s\S]*$/i, (_, word: string) => word.toLowerCase());
 }
 
+/** Characters of a type that print. An adapter may drop text past this, as long as what prints stays the same. */
+export const TYPE_TEXT_SHOWN = 80;
+
 function dataTypeText(value: string, mode: NameDisclosure): string {
-  const type = safeText(withoutLiterals(value), 80);
+  const type = safeText(withoutLiterals(value), TYPE_TEXT_SHOWN);
   if (mode === "show") return type;
   return type.replace(/[A-Za-z_][A-Za-z0-9_]*/g, (word) => {
     if (PUBLIC_TYPE_WORDS.has(word.toLowerCase())) return word;
@@ -117,22 +132,72 @@ function nodeLine(node: PeekNode, options: RenderOptions): string {
   return parts.filter(Boolean).join(" ") + locatorText(node.locator);
 }
 
-/** Renders a subtree, collapsing identical adjacent siblings into one line ending in ×N. */
-function renderNodes(nodes: PeekNode[], options: RenderOptions, level: number): string[] {
-  const groups: Array<{ lines: string[]; count: number }> = [];
-  for (const node of nodes) {
-    const lines = [" ".repeat(level) + nodeLine(node, options), ...renderNodes(node.children ?? [], options, level + 1)];
-    const previous = groups.at(-1);
-    if (previous && previous.lines.join("\n") === lines.join("\n")) previous.count++;
-    else groups.push({ lines, count: 1 });
-  }
-  return groups.flatMap(({ lines, count }) => count > 1 ? [`${lines[0]} ×${count}`, ...lines.slice(1)] : lines);
+type Group = { node: PeekNode; count: number };
+
+/**
+ * Groups identical adjacent siblings, which print as one line ending in ×N. A tree may share a node or a children list
+ * in many places, as a described YAML alias does, so lines, signatures and groups are kept per node and per list. Each
+ * shared part is then compared once, however many paths lead to it.
+ */
+function grouper(options: RenderOptions): { line: (node: PeekNode) => string; groups: (nodes: PeekNode[]) => Group[] } {
+  const lines = new WeakMap<PeekNode, string>();
+  const signatures = new WeakMap<PeekNode, number>();
+  const interned = new Map<string, number>();
+  const grouped = new WeakMap<PeekNode[], Group[]>();
+  const line = (node: PeekNode): string => {
+    const known = lines.get(node);
+    if (known !== undefined) return known;
+    const text = nodeLine(node, options);
+    lines.set(node, text);
+    return text;
+  };
+  // Two subtrees get the same number exactly when they print the same lines.
+  const signature = (node: PeekNode): number => {
+    let id = signatures.get(node);
+    if (id !== undefined) return id;
+    const key = [line(node), ...groups(node.children ?? []).map(({ node: child, count }) => `${signature(child)}×${count}`)].join("\n");
+    id = interned.get(key) ?? interned.size;
+    interned.set(key, id);
+    signatures.set(node, id);
+    return id;
+  };
+  const groups = (nodes: PeekNode[]): Group[] => {
+    let list = grouped.get(nodes);
+    if (list) return list;
+    list = [];
+    for (const node of nodes) {
+      const previous = list.at(-1);
+      if (previous && signature(previous.node) === signature(node)) previous.count++;
+      else list.push({ node, count: 1 });
+    }
+    grouped.set(nodes, list);
+    return list;
+  };
+  return { line, groups };
 }
 
-/** First line: format and access, plus names= when not shown. Then one node per line, indented one space per level. */
+/** One line per node, depth first, indented one space per level. Lines are made only as the caller takes them. */
+function* renderLines(nodes: PeekNode[], options: RenderOptions): Generator<string> {
+  const { line, groups } = grouper(options);
+  const stack = [{ groups: groups(nodes), index: 0, level: 0 }];
+  while (stack.length > 0) {
+    const frame = stack.at(-1) as (typeof stack)[number];
+    const group = frame.groups[frame.index++];
+    if (!group) {
+      stack.pop();
+      continue;
+    }
+    yield " ".repeat(frame.level) + line(group.node) + (group.count > 1 ? ` ×${group.count}` : "");
+    if (group.node.children?.length) stack.push({ groups: groups(group.node.children), index: 0, level: frame.level + 1 });
+  }
+}
+
+/**
+ * First line: format and access, plus names= when not shown and path= for a part chosen with -s. Then one node per line,
+ * indented one space per level, until the -o budget is spent.
+ */
 export function renderPeek(result: PeekResult, options: RenderOptions): string {
-  const header = `${result.format} ${result.access}${options.names === "show" ? "" : ` names=${options.names}`}`;
-  const body = renderNodes(result.nodes, options, 0);
+  const header = `${result.format} ${result.access}${options.names === "show" ? "" : ` names=${options.names}`}${result.path ? ` path=${result.path}` : ""}`;
   const tail = [
     ...(result.notes ?? []).map((note) => `[${safeText(note, 120)}]`),
     ...(result.incomplete ? ["[incomplete]"] : []),
@@ -141,7 +206,7 @@ export function renderPeek(result: PeekResult, options: RenderOptions): string {
   const lines = [header];
   let used = estimateTokens(header);
   let more = false;
-  for (const line of body) {
+  for (const line of renderLines(result.nodes, options)) {
     const cost = estimateTokens(`\n${line}`);
     if (used + cost + reserve > options.maxOutput) {
       more = true;

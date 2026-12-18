@@ -107,7 +107,7 @@ describe("routing", () => {
 });
 
 describe("data", () => {
-  test("types nested records from every sampled value, not the first", async () => {
+  test("types nested records from every value, not the first", async () => {
     const path = await write("records.json", JSON.stringify({
       data: [
         { id: 1, token: CANARY, zip: null, orders: [] },
@@ -119,15 +119,58 @@ describe("data", () => {
     expect(output).not.toContain(CANARY);
   });
 
-  test("maps YAML payloads, JSONL with sampling, and refuses other access modes before reading", async () => {
+  test("maps YAML payloads, every JSONL record, and refuses other access modes before reading", async () => {
     const yaml = rendered(await peekData(await write("config.yaml", `server:\n  port: 8080\n  hosts: [${CANARY}]\n`), undefined, undefined, true, options));
     expect(yaml).toBe("yaml observed\nserver: object\n port: integer\n hosts: string[]");
-    const lines = Array.from({ length: 65 }, (_, index) => JSON.stringify({ event_id: index, actor: { email: CANARY } }));
+    const lines = Array.from({ length: 300 }, (_, index) => JSON.stringify(
+      index === 299 ? { event_id: index, actor: { email: CANARY, phone: CANARY } } : { event_id: index, actor: { email: CANARY } },
+    ));
     const jsonl = rendered(await peekData(await write("events.ndjson", `${lines.join("\n")}\n`), undefined, undefined, true, options));
-    expect(jsonl).toContain("$: object[]\n event_id: integer\n actor: object\n  email: string");
-    expect(jsonl).toContain("[incomplete]");
+    expect(jsonl).toBe("jsonl observed\n$: object[]\n event_id: integer\n actor: object\n  email: string\n  phone?: string");
     expect(jsonl).not.toContain(CANARY);
     await expect(peekData(join(directory, "missing.json"), undefined, undefined, true, { ...options, access: "metadata" })).rejects.toThrow("json needs --access observed; --access metadata does not allow it");
+  });
+
+  test("reads every array item, CSV row and nesting level, so what appears late or deep is found", async () => {
+    const items = Array.from({ length: 300 }, (_, index) => (index === 299 ? { id: "late", extra: true } : { id: index }));
+    const array = rendered(await peekData(await write("items.json", JSON.stringify(items)), undefined, undefined, true, options));
+    expect(array).toBe("json observed\n$: object[]\n id: integer|string\n extra?: boolean");
+
+    const rows = Array.from({ length: 300 }, (_, index) => `${index},${index === 299 ? "late text" : index}`);
+    const csv = rendered(await peekData(await write("late.csv", `id,value\n${rows.join("\n")}\n`), undefined, undefined, true, options));
+    expect(csv).toBe("csv observed\nid: integer\nvalue: integer|string");
+
+    let nested: unknown = { leaf: 1 };
+    for (let level = 9; level >= 1; level--) nested = { [`l${level}`]: nested };
+    const deep = rendered(await peekData(await write("deep.json", JSON.stringify(nested)), undefined, undefined, true, options));
+    expect(deep).toEndWith("\n        l9: object\n         leaf: integer");
+    expect(deep).not.toContain("depth-limited");
+    const cut = rendered(await peekData(await write("deep.json", JSON.stringify(nested)), undefined, undefined, true, options), { maxOutput: 50 });
+    expect(cut).toEndWith("[more]");
+
+    const xml = `${Array.from({ length: 10 }, (_, level) => `<e${level}>`).join("")}${Array.from({ length: 10 }, (_, level) => `</e${9 - level}>`).join("")}`;
+    const deepXml = rendered(await peekData(await write("deep.xml", xml), undefined, undefined, true, options));
+    expect(deepXml).toEndWith("\n         e9 :1");
+    expect(deepXml).not.toContain("[incomplete]");
+  });
+
+  test("a JSON Schema lists properties at every nesting level, and a self-referring alias stops with an error", async () => {
+    let schema: Record<string, unknown> = { type: "string" };
+    for (let level = 9; level >= 1; level--) schema = { type: "object", properties: { [`l${level}`]: schema } };
+    const output = rendered(await peekApi(await write("deep.schema.json", JSON.stringify({ $schema: "https://json-schema.org/draft/2020-12/schema", ...schema })), undefined, options));
+    expect(output).toEndWith("\n         l9?: string");
+    const loop = "$schema: https://json-schema.org/draft/2020-12/schema\ntype: object\nproperties: &p\n  child:\n    type: object\n    properties: *p\n";
+    await expect(peekApi(await write("loop.schema.yaml", loop), undefined, options)).rejects.toThrow("a YAML alias refers to itself");
+  });
+
+  test("stops hostile nesting and self-referring YAML aliases with an error, not a stack overflow", async () => {
+    const json = `${"[".repeat(5_000)}${"]".repeat(5_000)}`;
+    await expect(peekData(await write("bomb.json", json), undefined, undefined, true, options)).rejects.toThrow("Nested more than 1,000 levels deep");
+    const xml = `${"<a>".repeat(5_000)}${"</a>".repeat(5_000)}`;
+    await expect(peekData(await write("bomb.xml", xml), undefined, undefined, true, options)).rejects.toThrow("Nested more than 1,000 levels deep");
+    await expect(peekData(await write("loop.yaml", "a: &x\n  - *x\n"), undefined, undefined, true, options)).rejects.toThrow("a YAML alias refers to itself");
+    const shared = rendered(await peekData(await write("shared.yaml", "a: &x [1, 2]\nb: [*x, *x, *x]\n"), undefined, undefined, true, options));
+    expect(shared).toBe("yaml observed\na: integer[]\nb: integer[][]");
   });
 
   test("maps dotenv keys, XML elements and attributes, and delimited columns without values", async () => {
@@ -230,6 +273,7 @@ describe("database", () => {
     expect(output).not.toContain(CANARY);
     const focused = rendered(await peekDatabase({ file: path }, "orders", options));
     expect(focused).not.toContain("table customers");
+    expect(await main([path, "-s", "orders"])).toBe(focused.replace(/\n\[more\]$/, ""));
     await expect(peekDatabase({ file: path }, "missing", options)).rejects.toThrow("No table or view named missing");
   });
 
@@ -349,7 +393,7 @@ describe("rendering and CLI", () => {
     expect(await main([json])).toBe("json observed\naccount_id: integer\nsecret: string");
     await expect(main([await write("bad.json", `{"token": ${CANARY}}`)])).rejects.toThrow("Invalid JSON");
     await expect(main([await write("bad.json", `{"token": ${CANARY}}`)])).rejects.not.toThrow(CANARY);
-    await expect(main([json, "-s", "users"])).rejects.toThrow("-s applies to database targets");
+    await expect(main([json, "-s", "users"])).rejects.toThrow("-s: no name at the top level matches; names there: account_id, secret");
     await expect(main([directory])).rejects.toThrow("code-symbol-search");
 
     const child = Bun.spawn([process.execPath, join(import.meta.dir, "../../skills/schema-peek/scripts/schema-peek.ts"), "-", "events.jsonl"], {

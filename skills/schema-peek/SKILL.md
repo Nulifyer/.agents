@@ -9,7 +9,7 @@ compatibility: Requires Bun. Run bun run setup once at the repository root. SQL 
 Run from this skill's directory:
 
 ```bash
-bun scripts/schema-peek.ts <file> [-s <table>] [-o <tokens>]
+bun scripts/schema-peek.ts <file> [-s <path|table>] [-o <tokens>]
 bun scripts/schema-peek.ts - <name.ext>       # stdin
 bun scripts/schema-peek.ts --url-env VAR      # database server
 bun scripts/schema-peek.ts --conn NAME        # sqlgo connection
@@ -21,7 +21,9 @@ For JSON or YAML, use this skill to list fields and types without values, and `c
 
 `--as json` (or `data`, `api`, `database`, another format) names the format when the extension does not. `--no-header` reads a CSV or TSV whose first row is data.
 
-Output starts with `format access`, then one indented node per line. `name: type` is a field or column, `?` optional, `:12` a line, `A1:C9` cells. `[more]`: nodes did not fit; raise `-o`, or pick a database table with `-s`. `[incomplete]`: parsing stopped early. `[sampled ...]`: only the first records were read.
+Output starts with `format access`, then one indented node per line. `name: type` is a field or column, `?` optional, `:12` a line, `A1:C9` cells. `[more]`: nodes did not fit. Raise `-o`, or describe one part with `-s`. `[incomplete]`: parsing stopped early.
+
+`-s` describes one part of a file, named by the printed names that lead to it joined with dots, such as `data.orders.sku` or `Response.Patient.@id`. Quote a name that holds a dot: `"/v1.2/users".GET`. For a database, `-s` names a table or view. [select.md](references/select.md) has the rest of the syntax.
 
 `observed` access means values were read locally but not printed. Never call it metadata-only.
 
