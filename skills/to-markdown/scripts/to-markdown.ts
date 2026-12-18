@@ -4,11 +4,11 @@ import { constants } from "node:buffer";
 import { createHash } from "node:crypto";
 import { createReadStream, existsSync } from "node:fs";
 import { mkdir, open, readdir, readFile, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import type { Doc } from "./lib/doc.ts";
 import type { Crop } from "./lib/pdf.ts";
 import { DEFAULT_BUDGET, fullText, parsePart, render } from "./lib/output.ts";
+import { skillTempDir } from "../../../lib/temp.ts";
 import { openZip, openZipFile, type Zip } from "../../../lib/zip.ts";
 
 const READER_VERSION = "2.2";
@@ -153,7 +153,7 @@ async function convert(input: Input, o: Options): Promise<Doc> {
 		case "pdf":
 			return (await import("./lib/pdf.ts")).readPdf(bytes, o.ocr);
 		case "media":
-			return (await import("./lib/media.ts")).readMedia(resolve(o.file), VIDEO.test(ext), cacheRoot());
+			return (await import("./lib/media.ts")).readMedia(resolve(o.file), VIDEO.test(ext), modelRoot());
 		case "image":
 			return (await import("./lib/pdf.ts")).readScan(bytes, ext, o.ocr);
 		default:
@@ -161,17 +161,21 @@ async function convert(input: Input, o: Options): Promise<Doc> {
 	}
 }
 
+// Conversions are generated files, so they go under the system temp folder, which the system clears.
 export function cacheRoot(): string {
 	const env = process.env["TO_MARKDOWN_CACHE_DIR"];
-	if (env) return resolve(env);
-	if (process.platform === "win32") return join(process.env["LOCALAPPDATA"] ?? join(homedir(), "AppData", "Local"), "to-markdown");
-	if (process.platform === "darwin") return join(homedir(), "Library", "Caches", "to-markdown");
-	return join(process.env["XDG_CACHE_HOME"] ?? join(homedir(), ".cache"), "to-markdown");
+	return env ? resolve(env) : skillTempDir("to-markdown");
+}
+
+// The speech model is a setup download, not a generated file: it stays with the repository, in a folder git ignores,
+// so a restart does not cost a 190 MB download.
+export function modelRoot(): string {
+	return resolve(import.meta.dir, "../../../downloads/to-markdown");
 }
 
 // The cache folder name for one conversion. A transcript also depends on the speech model, so installing another model converts again.
 export async function cacheKey(hash: string, format: Format, ocr: Options["ocr"]): Promise<string> {
-	const model = format === "media" ? basename((await import("./lib/media.ts")).modelPath(cacheRoot())) : "";
+	const model = format === "media" ? basename((await import("./lib/media.ts")).modelPath(modelRoot())) : "";
 	return createHash("sha256").update(`${hash}\0${READER_VERSION}\0${ocr}${model ? `\0${model}` : ""}`).digest("hex").slice(0, 24);
 }
 

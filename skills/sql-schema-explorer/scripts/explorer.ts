@@ -2,9 +2,10 @@
 // sql-schema-explorer CLI: prepare | build | check. See SKILL.md.
 import { createHash } from "node:crypto";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir, userInfo } from "node:os";
+import { userInfo } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve as resolvePath } from "node:path";
 import type { Analysis, AnalyzeModule, CodeEvidence, CodeSource, LayoutModule, LiveDialect, Overlay, Provenance, RenderModule, Schema } from "./lib/types.ts";
+import { skillTempDir } from "../../../lib/temp.ts";
 import { extractCatalog } from "./lib/extract.ts";
 import { keyCollisions, normalizeCatalog, schemaErrors } from "./lib/normalize.ts";
 import { connectionDialect, fileName, findConnection, listConnections, pickConnection, SqlgoError, type SavedConnection, type Target } from "./lib/sqlgo.ts";
@@ -69,9 +70,10 @@ interface Paths { out: string; overlay: string; work: string }
 function pathsFor(out: string): Paths {
   const abs = resolvePath(out);
   if (!/\.html?$/i.test(abs)) throw new UsageError("--out must end in .html");
-  const base = process.env.SQL_SCHEMA_EXPLORER_TMP ?? tmpdir();
+  const env = process.env.SQL_SCHEMA_EXPLORER_TMP;
+  const base = env ? join(env, "sql-schema-explorer") : skillTempDir("sql-schema-explorer");
   const hash = createHash("sha1").update(abs.toLowerCase()).digest("hex").slice(0, 8);
-  return { out: abs, overlay: abs.replace(/\.html?$/i, ".overlay.json"), work: join(base, "sql-schema-explorer", hash) };
+  return { out: abs, overlay: abs.replace(/\.html?$/i, ".overlay.json"), work: join(base, hash) };
 }
 
 function readOverlay(path: string): { overlay: Overlay; duplicates: string[] } {

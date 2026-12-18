@@ -23,6 +23,7 @@ function run(...args: string[]) {
 
 describe("skill-tokens", () => {
 	const root = mkdtempSync(join(tmpdir(), "skill-tokens-"));
+	afterAll(() => rmSync(root, { recursive: true, force: true }));
 	const small = skill(root, "small-skill", "Short body.\n");
 	const large = skill(root, "large-skill", "word ".repeat(4000), "reference text ".repeat(100));
 

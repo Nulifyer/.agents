@@ -3,7 +3,7 @@
 // and text generated here from a fixed seed, so the same machine gives the same corpus.
 // Missing system files are skipped; `buildCorpus` reports them in `skipped`.
 
-import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { renderMarkdown } from "../../../skills/youtube-transcript/scripts/youtube-transcript.ts";
@@ -358,6 +358,7 @@ export function buildCorpus(): { samples: Sample[]; skipped: string[] } {
 	lang("accented-latin", ["/usr/share/man/de", "/usr/share/man/fr", "/usr/share/man/pt_BR"]);
 	for (const [i, n] of [1, 2, 4, 10, 25, 60].entries()) add("greek", `generated greek ${n}`, generatedGreek(`el${i}`, n));
 
+	rmSync(scratch, { recursive: true, force: true });
 	return { samples, skipped };
 }
 

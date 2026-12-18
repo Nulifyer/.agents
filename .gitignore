@@ -48,6 +48,8 @@ build/Release
 
 # Dependency directories
 node_modules/
+# Files that setup downloads, such as the speech model
+/downloads/
 jspm_packages/
 
 # TypeScript v1 declaration files

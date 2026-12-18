@@ -15,9 +15,9 @@ export const modelUrl = (name: SpeechModel): string => `https://huggingface.co/g
 const CHUNK_SECONDS = 300;
 const PARAGRAPH_SECONDS = 30;
 
-export const modelFile = (cacheRoot: string, name: SpeechModel): string => join(cacheRoot, "models", SPEECH_MODELS[name].file);
+export const modelFile = (modelRoot: string, name: SpeechModel): string => join(modelRoot, SPEECH_MODELS[name].file);
 // The override wins, then turbo if it was downloaded, then small.
-export const modelPath = (cacheRoot: string): string => process.env["TO_MARKDOWN_WHISPER_MODEL"] ?? [modelFile(cacheRoot, "turbo"), modelFile(cacheRoot, "small")].find((f) => existsSync(f)) ?? modelFile(cacheRoot, "small");
+export const modelPath = (modelRoot: string): string => process.env["TO_MARKDOWN_WHISPER_MODEL"] ?? [modelFile(modelRoot, "turbo"), modelFile(modelRoot, "small")].find((f) => existsSync(f)) ?? modelFile(modelRoot, "small");
 
 const tool = (name: string, hint: string): string => {
 	const path = Bun.which(name);
@@ -52,10 +52,10 @@ export const decodeCommand = (ffmpeg: string, input: string, wav: string): strin
 
 type Segment = { offsets: { from: number; to: number }; text: string };
 
-export async function readMedia(path: string, video: boolean, cacheRoot: string): Promise<Doc> {
+export async function readMedia(path: string, video: boolean, modelRoot: string): Promise<Doc> {
 	const ffmpeg = tool("ffmpeg", "audio and video need ffmpeg on PATH: install it with your package manager (pacman -S ffmpeg, apt install ffmpeg, brew install ffmpeg, winget install ffmpeg)");
 	const whisper = Bun.which("whisper-cli") ?? Bun.which("whisper-cpp") ?? tool("whisper-cli", "speech needs whisper-cli from whisper.cpp on PATH: pacman -S whisper-cpp, brew install whisper-cpp, or a release from github.com/ggml-org/whisper.cpp");
-	const model = modelPath(cacheRoot);
+	const model = modelPath(modelRoot);
 	if (!existsSync(model)) throw new Error(`the speech model is missing: run bun run setup:speech at the repository root (downloads ${Math.round(SPEECH_MODELS.small.size / 1e6)} MB once)`);
 	const label = Object.values(SPEECH_MODELS).find((m) => model.endsWith(m.file))?.label ?? "whisper";
 	const dir = await mkdtemp(join(tmpdir(), "to-markdown-media-"));

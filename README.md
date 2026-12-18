@@ -75,8 +75,13 @@ installation needs network access.
 
 Reading audio and video with to-markdown is optional. It needs `ffmpeg` and
 `whisper-cli` from whisper.cpp on PATH, and a speech model that
-`bun run setup:speech` downloads once (190 MB). YouTube URLs use the YouTube
-transcript skill to retrieve captions online.
+`bun run setup:speech` downloads once (190 MB) into `downloads/`, which Git
+ignores. YouTube URLs use the YouTube transcript skill to retrieve captions
+online.
+
+Skills keep what they generate, such as to-markdown's conversion cache, in a
+folder of their own under the system temp folder, so nothing builds up in your
+home folder.
 
 Skills with code resolve their packages from the root `node_modules`, so keep
 them inside this repository.
@@ -102,6 +107,7 @@ script also works when invoked from another directory.
 | `tests/<name>/` | The skill's tests, with fixtures in `tests/<name>/fixtures/` |
 | `lib/`, `tests/lib/` | Code that several skills import (token counts, ZIP and XML readers) and its tests |
 | `package.json`, `bun.lock` | Every skill's packages and the development tools, pinned to exact versions |
+| `downloads/<name>/` | Files a skill's setup downloads, such as the speech model. Git ignores the folder |
 | `.agents/UPKEEP.md` | Pinned versions that no package tool reports, such as the speech models |
 
 After setup, run the type check, the lint, and every test from the repository

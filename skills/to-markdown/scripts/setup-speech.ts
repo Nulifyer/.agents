@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, rename, rm } from "node:fs/promises";
 import { dirname } from "node:path";
-import { cacheRoot } from "./to-markdown.ts";
+import { modelRoot } from "./to-markdown.ts";
 import { modelFile, modelUrl, SPEECH_MODELS, type SpeechModel } from "./lib/media.ts";
 
 const name = (process.argv[2] ?? "small") as SpeechModel;
@@ -14,7 +14,7 @@ if (!model) {
 	console.error(`unknown model ${name}: choose ${Object.keys(SPEECH_MODELS).join(" or ")}`);
 	process.exit(2);
 }
-const target = modelFile(cacheRoot(), name);
+const target = modelFile(modelRoot(), name);
 const sha = async (file: string) => createHash("sha256").update(new Uint8Array(await Bun.file(file).arrayBuffer())).digest("hex");
 
 if (existsSync(target) && (await sha(target)) === model.sha256) console.log(`speech model ready: ${target}`);

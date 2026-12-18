@@ -2,9 +2,9 @@
 
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { YouTubeTranscriptApi } from "@hallelx/youtube-transcript";
+import { skillTempDir } from "../../../lib/temp.ts";
 import { estimateTokens } from "../../../lib/tokens.ts";
 
 const TOOL_VERSION = "1";
@@ -662,7 +662,7 @@ export async function readYouTubeTranscript(
 	const cacheRoot = resolve(
 		options.cacheDir ??
 			environmentVariable("YOUTUBE_TRANSCRIPT_CACHE_DIR") ??
-			join(tmpdir(), "agent-tools", "youtube-transcript"),
+			skillTempDir("youtube-transcript"),
 	);
 	const identity = JSON.stringify({
 		version: TOOL_VERSION,

@@ -2,7 +2,7 @@
 // Verifies the installed packages: PDF reading through MuPDF and OCR through tesseract.js.
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { cacheRoot } from "./to-markdown.ts";
+import { modelRoot } from "./to-markdown.ts";
 import { modelPath } from "./lib/media.ts";
 
 // Builds a two-page PDF in memory: page 1 has native text, page 2 is a picture of that text.
@@ -29,7 +29,7 @@ try {
 	const data = join(dirname(require.resolve("@tesseract.js-data/eng/package.json")), "4.0.0_best_int", "eng.traineddata.gz");
 	if (!existsSync(data)) throw new Error(`missing OCR data ${data}`);
 	console.log("to-markdown setup verified: PDF text and OCR work.");
-	const speech = [Bun.which("ffmpeg") ? "" : "ffmpeg", Bun.which("whisper-cli") || Bun.which("whisper-cpp") ? "" : "whisper-cli", existsSync(modelPath(cacheRoot())) ? "" : "speech model (bun run setup:speech)"].filter(Boolean);
+	const speech = [Bun.which("ffmpeg") ? "" : "ffmpeg", Bun.which("whisper-cli") || Bun.which("whisper-cpp") ? "" : "whisper-cli", existsSync(modelPath(modelRoot())) ? "" : "speech model (bun run setup:speech)"].filter(Boolean);
 	if (speech.length) console.log(`Audio and video are optional and need: ${speech.join(", ")}.`);
 } catch (error) {
 	console.error(`to-markdown setup failed: ${error instanceof Error ? error.message : String(error)}`);
