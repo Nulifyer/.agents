@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Query } from "web-tree-sitter";
 import { estimateTokens } from "../../lib/tokens.ts";
 import { main } from "../../skills/code-symbol-search/scripts/code-symbol-search.ts";
-import { MAX_FILE_BYTES, shapeBytes } from "../../skills/code-symbol-search/scripts/lib/file.ts";
+import { LARGE_FILE_BYTES, shapeBytes } from "../../skills/code-symbol-search/scripts/lib/file.ts";
 import { offsetMap, shapeSource } from "../../skills/code-symbol-search/scripts/lib/outline.ts";
 import { shapeTarget } from "../../skills/code-symbol-search/scripts/lib/target.ts";
 
@@ -95,12 +96,86 @@ func f() { var local = 1; _ = local }
 });
 
 describe("folder scans skip what they cannot read", () => {
-  test("a file over the limit is counted, not fatal; a single file keeps its error", async () => {
-    const root = folder({ "ok.ts": "export function ok() {}\n", "gen.ts": `// ${"x".repeat(MAX_FILE_BYTES)}\n` });
-    const result = await shapeTarget(root, {});
-    expect(result.text).toContain("fn ok :1");
-    expect(result.text).toContain("[skipped 1 file over 2 MB (-m still searches them)]");
-    await expect(shapeTarget(join(root, "gen.ts"), {})).rejects.toThrow("File exceeds the 2,097,152 byte limit");
+  test("a file over 2 MiB is outlined, in a folder after the smaller files, by name and from stdin", async () => {
+    const declarations = Array.from({ length: 66_000 }, (_, index) => `export function generated${index}() { return ${index}; }\n`).join("");
+    expect(declarations.length).toBeGreaterThan(LARGE_FILE_BYTES + 1024 * 1024);
+    const root = folder({ "z.ts": "export function z() {}\n", "a-gen.ts": declarations });
+    const result = await shapeTarget(root, { maxOutput: 40_000 });
+    expect(result.text).toContain("z.ts 1L\nfn z :1");
+    expect(result.text.indexOf("z.ts 1L")).toBeLessThan(result.text.indexOf("a-gen.ts 66000L"));
+    expect(result.text).not.toContain("[skipped");
+    const named = await shapeTarget(join(root, "a-gen.ts"), { symbol: "generated65999" });
+    expect(named.text).toBe("fn generated65999 :66000");
+    const piped = await shapeBytes("gen.ts", Buffer.from(declarations), { symbol: "generated30000" });
+    expect(piped.text).toBe("fn generated30000 :30001");
+  });
+
+  test("files a folder scan has no time left for are counted in a note", async () => {
+    const root = folder({ "a.ts": "export function a() {}\n", "b.ts": "export function b() {}\n" });
+    let calls = 0;
+    const now = spyOn(Date, "now").mockImplementation(() => (calls++ === 0 ? 0 : 1e12));
+    try {
+      const scan = await shapeTarget(root, {});
+      expect(scan.text).toBe("2 files\n[2 files not outlined within the scan's time budget: name a file to outline it]");
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  test("the time note fits the output budget wherever the time runs out", async () => {
+    const files: Record<string, string> = {};
+    for (let index = 0; index < 12; index++) files[`src/f${index}.ts`] = `export function longFunctionName${index}() {}\n`;
+    const root = folder(files);
+    const realNow = Date.now.bind(Date);
+    const original = Query.prototype.captures;
+    for (let after = 1; after <= 6; after++) {
+      let late = false;
+      let count = 0;
+      const now = spyOn(Date, "now").mockImplementation(() => realNow() + (late ? 1e9 : 0));
+      const captures = spyOn(Query.prototype, "captures").mockImplementation(function (this: Query, ...args) {
+        const result = original.apply(this, args);
+        if (++count >= after) late = true;
+        return result;
+      });
+      try {
+        const scan = await shapeTarget(root, { maxOutput: 70 });
+        expect(estimateTokens(scan.text)).toBeLessThanOrEqual(70);
+        if (!scan.text.includes("[more]")) expect(scan.text).toContain("not outlined within the scan's time budget");
+      } finally {
+        captures.mockRestore();
+        now.mockRestore();
+      }
+    }
+  });
+
+  test("a query stopped by its time budget ends with [incomplete], and a named file has no time budget", async () => {
+    const source = Array.from({ length: 20_000 }, (_, index) => `function f${index}() {}\n`).join("");
+    const realNow = Date.now.bind(Date);
+    let late = false;
+    const now = spyOn(Date, "now").mockImplementation(() => realNow() + (late ? 1e9 : 0));
+    const original = Query.prototype.captures;
+    const captures = spyOn(Query.prototype, "captures").mockImplementation(function (this: Query, ...args) {
+      late = true;
+      return original.apply(this, args);
+    });
+    try {
+      const limited = await shapeSource("slow.js", source, { timeBudgetMs: 60_000 });
+      expect(limited.queryLimited).toBe(true);
+      expect(limited.text).toEndWith("\n[incomplete]");
+      late = false;
+      const whole = await shapeSource("slow.js", source, { symbol: "f19999" });
+      expect(whole.text).toBe("fn f19999 :20000");
+    } finally {
+      captures.mockRestore();
+      now.mockRestore();
+    }
+  });
+
+  test("a -m regex of any length is searched", async () => {
+    const root = folder({ "a.ts": "export function needle() {}\n" });
+    const pattern = `needle|${Array.from({ length: 200 }, (_, index) => `absent${index}`).join("|")}`;
+    expect(pattern.length).toBeGreaterThan(500);
+    expect((await shapeTarget(join(root, "a.ts"), { match: pattern })).text).toContain("fn needle");
   });
 
   test.skipIf(isRoot)("unreadable folders and files are counted in outline, -m and glob scans", async () => {
@@ -368,6 +443,14 @@ var global: i32 = 0;
     expect((await shapeSource("p.zig", source)).text).toBe(
       "zig 11L\ntype Point {x} :1-7\n fn init :4-6\ntype Color {red,green} :8\ntype FileError :9\ntype Handle :10\nvar global :11",
     );
+  });
+
+  test("Java fields list every declarator, and a Python name assigned twice is listed once", async () => {
+    const java = "class A {\n  int a, b;\n  static final String NAME = \"x\";\n}\ninterface I {\n  int MAX = 1, MIN = 0;\n}\n";
+    expect((await shapeSource("A.java", java)).text).toBe("java 7L\ntype A {a,b,NAME} :1-4\ntype I {MAX,MIN} :5-7");
+    expect((await shapeSource("A.java", java, { symbol: "b" })).text).toBe("prop b :2");
+    const python = "args = 1\nargs = 2\nx, args = 3, 4\nclass C:\n    args = 5\n    args = 6\n";
+    expect((await shapeSource("m.py", python)).text).toBe("python 6L\nvar args :1\nvar x :3\ntype C {args} :4-6");
   });
 
   test("Zig lists file and container constants, not locals inside functions, tests or comptime blocks", async () => {

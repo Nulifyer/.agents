@@ -1,5 +1,5 @@
 // File and folder traversal for the code adapter.
-import { type Dirent, readdirSync } from "node:fs";
+import { type Dirent, readdirSync, statSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import { isAbsolute, resolve } from "node:path";
 import { estimateTokens } from "../../../../lib/tokens.ts";
@@ -14,10 +14,13 @@ import {
   type SourceMatch,
   validateMatchPattern,
 } from "./outline.ts";
-import { FileTooLargeError, MAX_FILE_BYTES, shapeFile, UnshapableFileError } from "./file.ts";
+import { LARGE_FILE_BYTES, shapeFile, UnshapableFileError } from "./file.ts";
 import { detectLanguage } from "./languages.ts";
 
-const DIRECTORY_PARSE_BUDGET_MS = 10_000;
+// A folder scan's time budgets schedule the scan: one file gets at most FILE_TIME_BUDGET_MS to parse and again to
+// query, and the scan stops starting files after DIRECTORY_TIME_BUDGET_MS. A named file or stdin has neither.
+const DIRECTORY_TIME_BUDGET_MS = 10_000;
+const FILE_TIME_BUDGET_MS = 2_000;
 /** Config and data languages: listed by path only in folder scans unless a glob or -m targets them. */
 const CONFIG_LANGUAGES = new Set(["json", "yaml", "toml"]);
 const IGNORED_DIRECTORIES = new Set([
@@ -165,13 +168,26 @@ function plural(count: number, noun: string): string {
 }
 
 /** One line that counts what a folder scan could not read and why. */
-function skipNote(tooLarge: number, unreadableFiles: number, unreadableFolders: number): string {
+function skipNote(unreadableFiles: number, unreadableFolders: number): string {
   const parts = [
-    tooLarge ? `${plural(tooLarge, "file")} over ${MAX_FILE_BYTES / 1024 / 1024} MB (-m still searches them)` : "",
     unreadableFiles ? `${plural(unreadableFiles, "unreadable file")}` : "",
     unreadableFolders ? `${plural(unreadableFolders, "unreadable folder")}` : "",
   ].filter(Boolean);
   return parts.length ? `[skipped ${parts.join(", ")}]` : "";
+}
+
+/** One line that counts the files a folder scan left out for time. */
+function timeNote(count: number): string {
+  return count ? `[${plural(count, "file")} not outlined within the scan's time budget: name a file to outline it]` : "";
+}
+
+/** Bytes in a file, or 0 when it cannot be read: shapeFile then counts it as unreadable. */
+function fileSize(path: string): number {
+  try {
+    return statSync(path).size;
+  } catch {
+    return 0;
+  }
 }
 
 function ignoredNote(names: Set<string>): string {
@@ -209,10 +225,15 @@ async function shapeDirectory(
   let parseLimited = false;
   let outputLimited = false;
   let precomputedMatches: Map<string, SourceMatch[]> | undefined;
-  let tooLarge = 0;
+  let timeSkipped = 0;
   let unreadableFiles = 0;
-  // Implementation files first, ranked like match owners; config files last.
+  // Implementation files first, ranked like match owners, then config files. Files over LARGE_FILE_BYTES come after
+  // all the others, so a few large files cannot use up the time the smaller ones need.
+  const large = options.match === undefined
+    ? new Set(candidatePaths.filter((path) => fileSize(resolve(directoryPath, path)) > LARGE_FILE_BYTES))
+    : new Set<string>();
   let pathsToProcess = [...candidatePaths].sort((left, right) =>
+    Number(large.has(left)) - Number(large.has(right)) ||
     Number(isConfig(left)) - Number(isConfig(right)) || pathScore(right) - pathScore(left) || left.localeCompare(right)
   );
 
@@ -223,13 +244,14 @@ async function shapeDirectory(
     pathsToProcess = rankSourceMatchFiles(searched.files);
   }
 
-  const deadline = Date.now() + DIRECTORY_PARSE_BUDGET_MS;
+  const deadline = Date.now() + DIRECTORY_TIME_BUDGET_MS;
   const header = `${candidatePaths.length} ${candidatePaths.length === 1 ? "file" : "files"}`;
   const more = estimateTokens("\n[more]");
   const lineCost = (text: string) => estimateTokens(`${text}\n`);
   const ignored = ignoredNote(scan.skippedNames);
   // The skip note is reserved at its longest when the first file is skipped.
-  const skipReserve = lineCost(skipNote(99_999, 99_999, 99_999));
+  const skipReserve = lineCost(skipNote(99_999, 99_999));
+  const timeReserve = lineCost(timeNote(99_999));
   let plainOutputTokens = lineCost(header) + (ignored ? lineCost(ignored) : 0) +
     (scan.unreadableFolders || unreadableFiles ? skipReserve : 0);
   let skipReserved = scan.unreadableFolders > 0 || unreadableFiles > 0;
@@ -238,10 +260,30 @@ async function shapeDirectory(
     skipReserved = true;
     plainOutputTokens += skipReserve;
   };
+  let timeReserved = false;
+  // Reserves the time note when the first file is left out for time. Entries already listed may then not fit, so the
+  // last ones are dropped until the note does.
+  const reserveTime = () => {
+    if (timeReserved || options.match !== undefined) return;
+    timeReserved = true;
+    plainOutputTokens += timeReserve;
+    while (plainOutputTokens > maxOutput - more && (notes.length || files.length)) {
+      const note = notes.pop();
+      if (note !== undefined) {
+        plainOutputTokens -= lineCost(note);
+      } else {
+        const file = files.pop() as ShapeResult;
+        plainOutputTokens -= lineCost(file.text);
+        shownCount -= file.shownCount;
+      }
+      outputLimited = true;
+    }
+  };
   for (const relativePath of pathsToProcess) {
     if (signal?.aborted) throw new Error("cancelled");
     if (Date.now() > deadline) {
-      parseLimited = true;
+      timeSkipped += pathsToProcess.length - processedCount;
+      reserveTime();
       break;
     }
     if (options.match === undefined && plainOutputTokens >= maxOutput - more) {
@@ -268,6 +310,7 @@ async function shapeDirectory(
           params: options.params,
           depth: options.depth ?? 2,
           inFolder: true,
+          timeBudgetMs: Math.max(1, Math.min(FILE_TIME_BUDGET_MS, deadline - Date.now())),
           maxOutput: options.match !== undefined
             ? maxOutput
             : Math.max(30, maxOutput - plainOutputTokens - more),
@@ -310,14 +353,12 @@ async function shapeDirectory(
             break;
           }
         }
-      } else if (error instanceof FileTooLargeError) {
-        tooLarge++;
-        reserveSkip();
       } else if (isFileSystemError(error)) {
         unreadableFiles++;
         reserveSkip();
       } else if (error instanceof Error && error.message.includes("parse budget exceeded")) {
-        parseLimited = true;
+        timeSkipped++;
+        reserveTime();
       } else throw error;
     }
   }
@@ -325,9 +366,9 @@ async function shapeDirectory(
   const omittedFileCount = options.match !== undefined
     ? Math.max(0, pathsToProcess.length - processedCount)
     : Math.max(0, candidatePaths.length - processedCount);
-  const scanNotes = [ignored, skipNote(tooLarge, unreadableFiles, scan.unreadableFolders)].filter(Boolean);
+  const scanNotes = [ignored, skipNote(unreadableFiles, scan.unreadableFolders), timeNote(timeSkipped)].filter(Boolean);
   if (options.match !== undefined) {
-    const incomplete = parseLimited || files.some((file) => file.queryLimited || file.parseErrors > 0);
+    const incomplete = parseLimited || timeSkipped > 0 || files.some((file) => file.queryLimited || file.parseErrors > 0);
     const suffix = `${scanNotes.map((note) => `\n${note}`).join("")}${incomplete ? "\n[incomplete]" : ""}`;
     const ranked = rankDirectoryMatches(files, Math.max(0, maxOutput - estimateTokens(suffix)));
     const body = ranked.lines.join("\n") || "[no match]";
@@ -349,9 +390,10 @@ async function shapeDirectory(
     };
   }
   const body = [...files.map((file) => file.text), ...notes].join("\n");
-  // With nothing found because the budget ran out, [more] alone says so; [none] or [no match] would be wrong.
-  // A symbol search can list files for their parse errors alone, so it says [no match] after them.
-  const empty = outputLimited ? "" : options.symbol ? (shownCount === 0 ? "\n[no match]" : "") : body ? "" : "\n[none]";
+  // With nothing found because the output or time budget ran out, [more] or the time note says so, and [none] or
+  // [no match] would be wrong. A symbol search can list files for their parse errors alone, so it says [no match]
+  // after them.
+  const empty = outputLimited || timeSkipped > 0 ? "" : options.symbol ? (shownCount === 0 ? "\n[no match]" : "") : body ? "" : "\n[none]";
   const limit = outputLimited ? "\n[more]" : "";
   const incomplete = parseLimited || parseErrors > 0 ? "\n[incomplete]" : "";
   return {

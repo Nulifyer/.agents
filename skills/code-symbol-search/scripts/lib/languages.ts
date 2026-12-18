@@ -276,7 +276,8 @@ export const LANGUAGE_SPECS: LanguageSpec[] = [
 (constructor_declaration) @constructor
 (compact_constructor_declaration) @constructor
 (method_declaration) @method
-(field_declaration) @field
+(field_declaration declarator: (variable_declarator) @field)
+(constant_declaration declarator: (variable_declarator) @field)
 `,
   },
   {

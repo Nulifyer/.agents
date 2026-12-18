@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { MAX_FILE_BYTES, shapeBytes } from "../../skills/code-symbol-search/scripts/lib/file.ts";
+import { LARGE_FILE_BYTES, shapeBytes } from "../../skills/code-symbol-search/scripts/lib/file.ts";
 import { estimateTokens } from "../../lib/tokens.ts";
 import { DEFAULT_OUTPUT_TOKENS, shapeSource } from "../../skills/code-symbol-search/scripts/lib/outline.ts";
 import { shapeTarget } from "../../skills/code-symbol-search/scripts/lib/target.ts";
@@ -282,7 +282,7 @@ items.map(item => item.label === "Mapped send");
   test("searches oversized files through bounded match windows", async () => {
     const root = mkdtempSync(join(tmpdir(), "code-symbol-search-large-match-"));
     roots.push(root);
-    const padding = "// padding padding padding padding\n".repeat(Math.ceil(MAX_FILE_BYTES / 32));
+    const padding = "// padding padding padding padding\n".repeat(Math.ceil(LARGE_FILE_BYTES / 32));
     writeFileSync(
       join(root, "z-bundle.js"),
       `${padding}\nfunction sendMessage(payload) { return "Send message now"; }\n`,
@@ -310,7 +310,7 @@ items.map(item => item.label === "Mapped send");
     const minifiedPath = join(root, "min-bundle.js");
     writeFileSync(
       minifiedPath,
-      `${" ".repeat(MAX_FILE_BYTES + 1)}function minifiedSend(){return "Minified needle"}\n//# sourceMappingURL=min.js.map\n`,
+      `${" ".repeat(LARGE_FILE_BYTES + 1)}function minifiedSend(){return "Minified needle"}\n//# sourceMappingURL=min.js.map\n`,
     );
     const minified = await shapeTarget(minifiedPath, { match: "minified needle" });
     expect(minified.text).toContain("fn minifiedSend b");
@@ -318,7 +318,7 @@ items.map(item => item.label === "Mapped send");
 
     const stdin = await shapeBytes(
       "remote.js",
-      Buffer.from(`${" ".repeat(MAX_FILE_BYTES + 1)}const submit = () => "Send message now";\n`),
+      Buffer.from(`${" ".repeat(LARGE_FILE_BYTES + 1)}const submit = () => "Send message now";\n`),
       { match: "send message now", params: true },
     );
     expect(stdin.text).toContain("fn submit() b");

@@ -11,8 +11,8 @@ import {
   type SourceMatch,
 } from "./outline.ts";
 
-export const MAX_FILE_BYTES = 2 * 1024 * 1024;
-export const MAX_MATCH_FILE_BYTES = 128 * 1024 * 1024;
+/** Above this size, -m reads windows around the matches instead of the whole file, and a folder scan outlines the file after the smaller ones. */
+export const LARGE_FILE_BYTES = 2 * 1024 * 1024;
 const MATCH_WINDOW_BYTES = [16 * 1024, 128 * 1024, 1024 * 1024] as const;
 
 export class UnshapableFileError extends Error {
@@ -21,13 +21,6 @@ export class UnshapableFileError extends Error {
   constructor(reason: string, displayPath: string) {
     super(`${displayPath} [${reason}]`);
     this.reason = reason;
-  }
-}
-
-/** A file over the outline size limit. Folder scans skip it and count it. */
-export class FileTooLargeError extends Error {
-  constructor() {
-    super(`File exceeds the ${MAX_FILE_BYTES.toLocaleString()} byte limit`);
   }
 }
 
@@ -209,7 +202,6 @@ async function shapeLargeBytes(
   signal?: AbortSignal,
   precomputedMatches?: SourceMatch[],
 ): Promise<ShapeResult> {
-  if (bytes.byteLength > MAX_MATCH_FILE_BYTES) throw new UnshapableFileError("too large", displayPath);
   const matches = precomputedMatches ?? await sourceMatchesBytes(bytes, options.match as string, signal);
   if (matches.length === 0) return shapeSource(displayPath, "", options, signal);
   return shapeMatchedWindows(displayPath, matches, bytes.byteLength, options, async (window) => {
@@ -235,7 +227,6 @@ async function shapeLargeFile(
   signal?: AbortSignal,
   precomputedMatches?: SourceMatch[],
 ): Promise<ShapeResult> {
-  if (fileSize > MAX_MATCH_FILE_BYTES) throw new UnshapableFileError("too large", displayPath);
   const file = await open(filePath, "r");
   try {
     const header = Buffer.allocUnsafe(Math.min(fileSize, 8_192));
@@ -264,13 +255,10 @@ export async function shapeBytes(
   signal?: AbortSignal,
   precomputedMatches?: SourceMatch[],
 ): Promise<ShapeResult> {
-  if (bytes.byteLength > MAX_FILE_BYTES) {
-    if (options.match !== undefined) {
-      const kind = binaryKind(bytes.subarray(0, 8_192));
-      if (kind) throw new UnshapableFileError(kind, displayPath);
-      return shapeLargeBytes(displayPath, bytes, options, signal, precomputedMatches);
-    }
-    throw new Error(`Input exceeds the ${MAX_FILE_BYTES.toLocaleString()} byte limit`);
+  if (bytes.byteLength > LARGE_FILE_BYTES && options.match !== undefined) {
+    const kind = binaryKind(bytes.subarray(0, 8_192));
+    if (kind) throw new UnshapableFileError(kind, displayPath);
+    return shapeLargeBytes(displayPath, bytes, options, signal, precomputedMatches);
   }
   const kind = binaryKind(bytes);
   if (kind) throw new UnshapableFileError(kind, displayPath);
@@ -295,11 +283,8 @@ export async function shapeFile(
 ): Promise<ShapeResult> {
   const metadata = await stat(filePath);
   if (!metadata.isFile()) throw new Error(`Not a regular file: ${displayPath}`);
-  if (metadata.size > MAX_FILE_BYTES) {
-    if (options.match !== undefined) {
-      return shapeLargeFile(filePath, metadata.size, displayPath, options, signal, precomputedMatches);
-    }
-    throw new FileTooLargeError();
+  if (metadata.size > LARGE_FILE_BYTES && options.match !== undefined) {
+    return shapeLargeFile(filePath, metadata.size, displayPath, options, signal, precomputedMatches);
   }
 
   return shapeBytes(displayPath, await readFile(filePath), options, signal, precomputedMatches);

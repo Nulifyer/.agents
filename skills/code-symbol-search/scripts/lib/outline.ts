@@ -9,11 +9,9 @@ export const MIN_OUTPUT_TOKENS = 50;
 export const MAX_OUTPUT_TOKENS = 40_000;
 const MORE_TOKENS = estimateTokens("\n[more]");
 const MAX_DOC_CHARS = 200;
-const MAX_MATCH_PATTERN_CHARS = 500;
 const RG_BATCH_FILES = 400;
 const MAX_PARAMETERS_PER_SYMBOL = 12;
 const MAX_QUERY_CAPTURES = 100_000;
-const PARSE_BUDGET_MS = 2_000;
 
 type SymbolKind =
   | "class"
@@ -132,6 +130,11 @@ export type ShapeOptions = {
   params?: boolean;
   /** Set by folder scans: each file starts with its relative path instead of its language. */
   inFolder?: boolean;
+  /**
+   * Set by folder scans: milliseconds the parse may take, and again the query. A parse past it fails with "parse
+   * budget exceeded" and a query past it ends the result with [incomplete]. Without it only the signal stops either.
+   */
+  timeBudgetMs?: number;
 };
 
 export type ShapeSourceContext = {
@@ -235,9 +238,6 @@ function validateMatch(pattern: string, signal?: AbortSignal): void {
   if (!pattern) throw new Error("-m needs a regex");
   if (/[\r\n]/.test(pattern)) {
     throw new Error("Invalid -m regex: it contains a line break, and -m matches within one line. Search each line's text separately");
-  }
-  if (pattern.length > MAX_MATCH_PATTERN_CHARS) {
-    throw new Error(`-m regex exceeds ${MAX_MATCH_PATTERN_CHARS} characters`);
   }
   if (signal?.aborted) throw new Error("cancelled");
 }
@@ -752,6 +752,10 @@ function expandedNode(node: SyntaxNode, language: string): SyntaxNode {
     current.parent.parent?.type === "field_declaration"
   ) {
     current = current.parent.parent;
+  }
+  // A Java field lists each declarator with the whole declaration's range, so int a, b; gives a and b.
+  if (language === "java" && current.type === "variable_declarator" && /^(?:field|constant)_declaration$/.test(current.parent?.type ?? "")) {
+    current = current.parent as SyntaxNode;
   }
   if (["typescript", "tsx", "javascript", "jsx"].includes(language)) {
     if (current.type === "variable_declarator" && /^(?:lexical|variable)_declaration$/.test(current.parent?.type ?? "")) {
@@ -1844,7 +1848,8 @@ export async function shapeSource(
   const language = await loadShapeLanguage(spec);
   const parser = new Parser();
   let query: Query | undefined;
-  const deadline = Date.now() + PARSE_BUDGET_MS;
+  const budget = options.timeBudgetMs ?? Number.POSITIVE_INFINITY;
+  const deadline = Date.now() + budget;
   try {
     parser.setLanguage(language);
     const tree = parser.parse(source, null, {
@@ -1857,11 +1862,17 @@ export async function shapeSource(
     }
     try {
       query = new Query(language, spec.query);
-      const queryDeadline = Date.now() + PARSE_BUDGET_MS;
+      const queryDeadline = Date.now() + budget;
+      let queryTimedOut = false;
       const captures = query.captures(tree.rootNode, {
         matchLimit: MAX_QUERY_CAPTURES,
-        progressCallback: () => signal?.aborted === true || Date.now() > queryDeadline,
+        progressCallback: () => {
+          if (signal?.aborted) return true;
+          queryTimedOut ||= Date.now() > queryDeadline;
+          return queryTimedOut;
+        },
       });
+      if (signal?.aborted) throw new Error("cancelled");
       const offsets = offsetMap(source);
       const seen = new Set<string>();
       const symbols: IndexedSymbol[] = [];
@@ -1878,6 +1889,12 @@ export async function shapeSource(
         const key = `${item.startIndex}:${item.endIndex}:${name}`;
         if (seen.has(key)) continue;
         seen.add(key);
+        // A Python name assigned again in the same module or class body is listed once, at its first assignment.
+        if (spec.id === "python" && item.type === "assignment") {
+          const again = `again:${item.parent?.parent?.startIndex}:${name}`;
+          if (seen.has(again)) continue;
+          seen.add(again);
+        }
         symbols.push({
           kind,
           name,
@@ -1914,6 +1931,7 @@ export async function shapeSource(
       if (regexMatches) {
         const queryLimited =
           query.didExceedMatchLimit() ||
+          queryTimedOut ||
           context?.incomplete === true;
         // A parse error may hide the declaration that owns a match.
         const suffix = queryLimited || parseErrors > 0 ? "\n[incomplete]" : "";
@@ -1983,7 +2001,7 @@ export async function shapeSource(
       const focusLine = options.line !== undefined && focus?.includes(" > ") ? `${header ? "\n" : ""}@ ${focus}` : "";
       // A folder scan says [no match] once for all its files; a file listed there for its errors needs no line of its own.
       const noMatches = selectedRoots.length === 0 && !options.inFolder ? `${header || focusLine ? "\n" : ""}[no match]` : "";
-      const queryLimited = query.didExceedMatchLimit();
+      const queryLimited = query.didExceedMatchLimit() || queryTimedOut;
       // A folder scan prints one [incomplete] for all its files; each file's header still counts its errors.
       const fixedSuffix = queryLimited || (parseErrors > 0 && !options.inFolder) ? "\n[incomplete]" : "";
       const outputBudget = Math.max(

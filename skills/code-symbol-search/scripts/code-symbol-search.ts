@@ -81,7 +81,6 @@ function unshapablePointer(reason: string): string {
   if (["gzip", "zip", "xz", "bzip2", "zstd"].includes(reason)) {
     return `${reason}-compressed, not source code: extract it, then run on the extracted files`;
   }
-  if (reason === "too large") return "too large to read";
   return reason;
 }
 
