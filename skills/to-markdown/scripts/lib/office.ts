@@ -429,8 +429,9 @@ function xlsx(p: Pkg, doc: Doc): void {
 	});
 }
 
-export function readOffice(bytes: Uint8Array, ext: string): Doc {
-	const p = pkg(openZip(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)));
+// Takes the file's bytes, or a zip already open on a file too large to hold in memory.
+export function readOffice(src: Uint8Array | Zip, ext: string): Doc {
+	const p = pkg(src instanceof Uint8Array ? openZip(Buffer.from(src.buffer, src.byteOffset, src.byteLength)) : src);
 	const doc = newDoc();
 	if (/^(docx|docm|dotx|dotm)$/.test(ext)) docx(p, doc);
 	else if (/^(pptx|pptm|potx|potm|ppsx|ppsm)$/.test(ext)) pptx(p, doc);

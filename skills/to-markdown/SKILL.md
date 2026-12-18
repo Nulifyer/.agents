@@ -15,7 +15,7 @@ bun scripts/to-markdown.ts <file> --contents [--budget N]
 bun scripts/to-markdown.ts <file> --thumbnails [--part SPEC]
 ```
 
-The output is Markdown. A first call prints a header line (file, part count, estimated tokens), document notes, then as much of the document as fits the budget (default 6,000 tokens). A longer document also gets a contents list with each part's size and a final `[more: ...]` line naming the next call. Calls with `--part`, `--range` or `--find` print only what they select. `--contents` prints the header and the full outline (bookmarks, chapters and headings to three levels, or slides and sheets) with sizes and no text.
+The output is Markdown. A first call prints a header line (file, part count, estimated tokens), document notes, then as much of the document as fits the budget (default 6,000 tokens). A longer document also gets a contents list with each part's size and a final `[more: ...]` line naming the next call. Calls with `--part`, `--range` or `--find` print only what they select. `--contents` prints the header and the full outline (bookmarks, chapters and headings at every level, or slides and sheets) with sizes and no text. When the outline does not fit the budget, its deepest levels go first.
 
 - Parts are pages (`[page 3]`), slides (`[slide 3]`), sheets (`[sheet Sales] A1:F20, 96 cells`), or numbered sections split at headings. `--part` takes `3`, `2-5`, `1,4`, `7-`, or a sheet or section name.
 - Sheets print as tab-separated rows with column letters and row numbers. Formulas follow, grouped by fill range, such as `D2:D40 =B2*C2`. Use `--range` for part of a large sheet.

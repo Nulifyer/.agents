@@ -4,10 +4,11 @@ import { type Doc, newDoc, VIEWABLE } from "./doc.ts";
 import { decodePercent } from "./email.ts";
 import { htmlToMd } from "./html.ts";
 import { allLocal, parseXml } from "../../../../lib/xml.ts";
-import { openZip } from "../../../../lib/zip.ts";
+import { openZip, type Zip } from "../../../../lib/zip.ts";
 
-export function readEpub(bytes: Uint8Array): Doc {
-	const zip = openZip(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+// Takes the file's bytes, or a zip already open on a file too large to hold in memory.
+export function readEpub(src: Uint8Array | Zip): Doc {
+	const zip = src instanceof Uint8Array ? openZip(Buffer.from(src.buffer, src.byteOffset, src.byteLength)) : src;
 	const doc = newDoc();
 	const container = zip.text("META-INF/container.xml");
 	const opfPath = container ? allLocal(parseXml(container), "rootfile")[0]?.a["full-path"] : zip.names.find((n) => n.endsWith(".opf"));

@@ -5,14 +5,15 @@ import { colName, Sheet } from "./sheet.ts";
 import { all, type El, first, isEl, kids, ownText, parseXml } from "../../../../lib/xml.ts";
 import { openZip, type Zip } from "../../../../lib/zip.ts";
 
-export function readOdf(bytes: Uint8Array): Doc {
-	const zip = openZip(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+// Takes the file's bytes, or a zip already open on a file too large to hold in memory.
+export function readOdf(src: Uint8Array | Zip): Doc {
+	const zip = src instanceof Uint8Array ? openZip(Buffer.from(src.buffer, src.byteOffset, src.byteLength)) : src;
 	const content = zip.text("content.xml");
 	if (!content) throw new Error("OpenDocument file has no content.xml");
 	const root = parseXml(content);
 	const body = first(root, "office:body");
 	const doc = newDoc();
-	const r = new OdfText(zip, doc);
+	const r = new OdfText(zip, doc, TABLE_RATIO * content.length + 1e6);
 	// List styles say which levels are numbered.
 	const styles = zip.text("styles.xml");
 	for (const ls of [...all(root, "text:list-style"), ...(styles ? all(parseXml(styles), "text:list-style") : [])])
@@ -51,6 +52,11 @@ export function readOdf(bytes: Uint8Array): Doc {
 	return doc;
 }
 
+// Text tables write their repeats out while all of them together stay within this many times content.xml plus a
+// million characters, the zip guard's ratio. Past that a table prints each run once and lists the repeats after it,
+// so a tiny file cannot ask for a table of billions of cells.
+const TABLE_RATIO = 200;
+
 class OdfText {
 	notes = new Map<string, string>();
 	listStyles = new Map<string, Set<number>>();
@@ -58,9 +64,12 @@ class OdfText {
 	private noteCount = 0;
 	private zip: Zip;
 	private doc: Doc;
-	constructor(zip: Zip, doc: Doc) {
+	// Characters text tables may still use when written out.
+	private room: number;
+	constructor(zip: Zip, doc: Doc, room: number) {
 		this.zip = zip;
 		this.doc = doc;
+		this.room = room;
 	}
 
 	flow(lines: string[]): string {
@@ -170,16 +179,42 @@ class OdfText {
 	}
 
 	table(t: El): string {
-		const rows: string[][] = [];
+		const rows: { n: number; cells: { text: string; span: number }[] }[] = [];
 		const collect = (e: El) => {
 			for (const k of kids(e)) {
-				if (k.n === "table:table-row") rows.push(kids(k).filter((c) => c.n === "table:table-cell" || c.n === "table:covered-table-cell").flatMap((c) => Array<string>(Math.min(Number(c.a["table:number-columns-repeated"] ?? 1), 64)).fill(this.flow(this.blocks(c)).replace(/\n+/g, " "))));
-				else if (/^table:table-(header-)?rows$|^table:table-row-group$/.test(k.n)) collect(k);
+				if (k.n === "table:table-row") {
+					const cells = kids(k)
+						.filter((c) => c.n === "table:table-cell" || c.n === "table:covered-table-cell")
+						.map((c) => ({ text: this.flow(this.blocks(c)).replace(/\n+/g, " "), span: Number(c.a["table:number-columns-repeated"] ?? 1) }));
+					// Empty cells after the last one with text, and empty rows, are filler, often repeated thousands of
+					// times, and are dropped.
+					const last = cells.findLastIndex((c) => c.text !== "");
+					if (last >= 0) rows.push({ n: Number(k.a["table:number-rows-repeated"] ?? 1), cells: cells.slice(0, last + 1) });
+				} else if (/^table:table-(header-)?rows$|^table:table-row-group$/.test(k.n)) collect(k);
 			}
 		};
 		collect(t);
-		const width = Math.max(0, ...rows.map((r) => r.findLastIndex((v) => v !== "") + 1));
-		return mdTable(rows.map((r) => r.slice(0, width)).filter((r) => r.some(Boolean)));
+		// The written-out size, near enough to keep within the room.
+		let width = 0;
+		for (const r of rows) width = Math.max(width, r.cells.reduce((s, c) => s + c.span, 0));
+		const size = rows.reduce((s, r) => s + r.n * (4 + 3 * width + r.cells.reduce((t, c) => t + c.span * c.text.length, 0)), 4 * width + 1);
+		if (size <= this.room) {
+			this.room -= size;
+			const out: string[][] = [];
+			for (const r of rows) {
+				const row = r.cells.flatMap((c) => Array<string>(c.span).fill(c.text));
+				for (let n = 0; n < r.n; n++) out.push(row);
+			}
+			return mdTable(out);
+		}
+		const repeats: string[] = [];
+		rows.forEach((r, i) => {
+			if (r.n > 1) repeats.push(`row ${i + 1} ${r.n} times`);
+			r.cells.forEach((c, j) => {
+				if (c.span > 1) repeats.push(`row ${i + 1} cell ${j + 1} ${c.span} times`);
+			});
+		});
+		return `${mdTable(rows.map((r) => r.cells.map((c) => c.text)))}\n\nrepeated: ${repeats.join(", ")}`;
 	}
 
 	attachNotes(units: Unit[]): void {
@@ -196,13 +231,28 @@ const formula = (f: string) =>
 	f
 		.replace(/^(of|oooc|msoxl):/, "")
 		.replace(/^=/, "")
-		.replace(/\[\$?'?([^.\]']*)'?\.\$?([A-Z]+\$?\d+)(?::\.?\$?([A-Z]+\$?\d+))?\]/g, (_m, sheet: string, a: string, b?: string) => `${sheet ? `${sheet}!` : ""}${a}${b ? `:${b}` : ""}`);
+		.replace(/\[\$?'?([^.\]']*)'?\.(\$?[A-Z]+\$?\d+)(?::\.?(\$?[A-Z]+\$?\d+))?\]/g, (_m, sheet: string, a: string, b?: string) => `${sheet ? `${sheet}!` : ""}${a}${b ? `:${b}` : ""}`);
+
+// A repeated cell carries the same formula text in every copy, and ODF references name fixed cells, so every copy of
+// [.A2]*2 reads A2. Printed as a fill range, such as B2:B9 =A2*2, that would read as shifting, so each reference is
+// made absolute along the axes the cell repeats on: A$2 down rows, $A2 across columns, $A$2 for both. References sit
+// in brackets in ODF syntax, so names, functions and string literals are left alone. undefined when the formula is
+// not in that syntax (an msoxl: formula, say) and so cannot be rewritten safely.
+export function anchor(f: string, rows: boolean, cols: boolean): string | undefined {
+	if (!/^(of|oooc):/.test(f) && /^[a-z]+:/.test(f)) return undefined;
+	// The address after the last dot of each part of a reference: [.A2], [$Sheet2.A2:.B9], [.A:.A], [.2:.2].
+	const part = (p: string) => p.replace(/\.(\$?)([A-Za-z]+)?(\$?)(\d+)?(?=:|$)/g, (m, ca: string, c?: string, ra?: string, rn?: string) => (c || rn ? `.${c ? `${ca || (cols ? "$" : "")}${c}` : ""}${rn ? `${ra || (rows ? "$" : "")}${rn}` : ""}` : m));
+	// Quoted sheet names are kept whole; the parts between them are rewritten.
+	const ref = (inner: string) => inner.split(/('(?:[^']|'')*')/).map((seg, i) => (i % 2 ? seg : part(seg))).join("");
+	return f.split(/("(?:[^"]|"")*")/).map((seg, i) => (i % 2 ? seg : seg.replace(/\[([^\]]*)\]/g, (_m, inner: string) => `[${ref(inner)}]`))).join("");
+}
 
 function readSheets(body: El, doc: Doc, r: OdfText): void {
 	for (const [i, t] of kids(body, "table:table").entries()) {
 		const unit: Unit = { kind: "sheet", n: i + 1, title: t.a["table:name"] ?? `Sheet${i + 1}`, md: "" };
 		const sheet = new Sheet();
 		const comments: string[] = [];
+		const same: string[] = [];
 		let row = 0;
 		const rows = (e: El) => {
 			for (const k of kids(e)) {
@@ -210,40 +260,46 @@ function readSheets(body: El, doc: Doc, r: OdfText): void {
 				if (k.n !== "table:table-row") continue;
 				const repeat = Number(k.a["table:number-rows-repeated"] ?? 1);
 				const cells = kids(k).filter((c) => c.n === "table:table-cell" || c.n === "table:covered-table-cell");
-				// Repeated rows of content are rare; long repeats are the empty tail of the sheet.
-				const times = cells.some((c) => c.c.length || c.a["office:value-type"]) ? Math.min(repeat, 10000) : 0;
-				for (let n = 0; n < times; n++) {
-					let col = 0;
-					for (const c of cells) {
-						const span = Number(c.a["table:number-columns-repeated"] ?? 1);
-						const type = c.a["office:value-type"];
-						let v = "";
-						if (type === "float" || type === "currency") v = tidy(c.a["office:value"] ?? "");
-						else if (type === "percentage") v = `${tidy(String(Number(c.a["office:value"]) * 100))}%`;
-						else if (type === "date") v = (c.a["office:date-value"] ?? "").replace(/T00:00:00$/, "").replace("T", " ");
-						else if (type === "time") {
-							const m = /^-?PT(?:(\d+)H)?(?:(\d+)M)?(?:([\d.]+)S)?$/.exec(c.a["office:time-value"] ?? "");
-							v = m ? `${Number(m[1] ?? 0)}:${(m[2] ?? "0").padStart(2, "0")}:${String(Math.round(Number(m[3] ?? 0))).padStart(2, "0")}` : (c.a["office:time-value"] ?? "");
-						}
-						else if (type === "boolean") v = c.a["office:boolean-value"] === "true" ? "TRUE" : "FALSE";
-						if (!v || type === "string") v = kids(c, "text:p").map((p) => r.inline(p)).join("\n") || v;
-						const f = c.a["table:formula"];
-						const filled = v || f;
-						for (let s = 0; s < (filled ? Math.min(span, 1024) : 0); s++) {
-							sheet.set(row, col + s, v);
-							if (f) sheet.formula(row, col + s, formula(f));
-						}
-						const note = first(c, "office:annotation");
-						if (note && n === 0) comments.push(`${colName(col)}${row + 1} ${ownText(first(note, "dc:creator") ?? note).trim() || "?"}: ${kids(note, "text:p").map((p) => r.inline(p)).join(" ")}`);
-						col += span;
-					}
-					row++;
+				// A repeated row or cell is stored once as a run, so a value filled down a whole column, or a tiny file
+				// that repeats one cell across every row and column, costs what the file does.
+				if (!cells.some((c) => c.c.length || c.a["office:value-type"])) {
+					row += repeat;
+					continue;
 				}
-				row += repeat - times;
+				let col = 0;
+				for (const c of cells) {
+					const span = Number(c.a["table:number-columns-repeated"] ?? 1);
+					const type = c.a["office:value-type"];
+					let v = "";
+					if (type === "float" || type === "currency") v = tidy(c.a["office:value"] ?? "");
+					else if (type === "percentage") v = `${tidy(String(Number(c.a["office:value"]) * 100))}%`;
+					else if (type === "date") v = (c.a["office:date-value"] ?? "").replace(/T00:00:00$/, "").replace("T", " ");
+					else if (type === "time") {
+						const m = /^-?PT(?:(\d+)H)?(?:(\d+)M)?(?:([\d.]+)S)?$/.exec(c.a["office:time-value"] ?? "");
+						v = m ? `${Number(m[1] ?? 0)}:${(m[2] ?? "0").padStart(2, "0")}:${String(Math.round(Number(m[3] ?? 0))).padStart(2, "0")}` : (c.a["office:time-value"] ?? "");
+					}
+					else if (type === "boolean") v = c.a["office:boolean-value"] === "true" ? "TRUE" : "FALSE";
+					if (!v || type === "string") v = kids(c, "text:p").map((p) => r.inline(p)).join("\n") || v;
+					const f = c.a["table:formula"];
+					// An empty cell is never stored, so a repeated empty one costs nothing whatever its span.
+					// A repeat below one, or not a number, stores nothing, as writing it out cell by cell did.
+					if (repeat >= 1 && span >= 1) {
+						sheet.set(row, col, v, repeat, span);
+						const fixed = f && (repeat > 1 || span > 1) ? anchor(f, repeat > 1, span > 1) : f;
+						if (fixed) sheet.formula(row, col, formula(fixed), repeat, span);
+						// A formula that cannot be rewritten is listed once with its block, under a label that says
+						// every cell holds the same text.
+						else if (f) same.push(`${colName(col)}${row + 1}:${colName(col + span - 1)}${row + repeat} =${formula(f)}`);
+					}
+					const note = first(c, "office:annotation");
+					if (note) comments.push(`${colName(col)}${row + 1} ${ownText(first(note, "dc:creator") ?? note).trim() || "?"}: ${kids(note, "text:p").map((p) => r.inline(p)).join(" ")}`);
+					col += span;
+				}
+				row += repeat;
 			}
 		};
 		rows(t);
-		sheet.finish(unit, comments.length ? ["comments:", ...comments] : []);
+		sheet.finish(unit, [...(same.length ? ["same formula in each cell:", ...same] : []), ...(comments.length ? ["comments:", ...comments] : [])]);
 		doc.units.push(unit);
 	}
 }

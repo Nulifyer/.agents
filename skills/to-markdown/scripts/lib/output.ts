@@ -1,8 +1,9 @@
 // Turns a Doc into the one Markdown form the command prints. Every line printed costs tokens on each call,
 // so the header appears only on a full read and narrowed reads print just what was asked for.
 import { estimateTokens as tokens } from "../../../../lib/tokens.ts";
-import { colIndex, colName } from "./sheet.ts";
-import type { Doc, Unit } from "./doc.ts";
+import { colIndex } from "./sheet.ts";
+import type { Doc, Grid, Unit } from "./doc.ts";
+import { type Cut, findCells, GridText, parseGrid, runLines, sliceGrid } from "./grid.ts";
 
 export const DEFAULT_BUDGET = 6000;
 const fmtTokens = (n: number): string => (n < 1000 ? `${Math.max(10, Math.round(n / 10) * 10)}` : `${(n / 1000).toFixed(n < 10000 ? 1 : 0)}k`);
@@ -14,7 +15,39 @@ export function marker(u: Unit): string {
 	return `[${u.kind} ${u.n}${hidden}]`;
 }
 const block = (u: Unit, md = u.md): string => [marker(u), md].filter(Boolean).join("\n");
-export const fullText = (doc: Doc): string => doc.units.map((u) => block(u)).join("\n\n");
+
+// A unit's printed text. A sheet kept as runs is measured, cut and searched without being written out.
+type Text = { tokens(): number; length(): number; toString(): string; cut(budget: number): Cut; test(re: RegExp): boolean };
+const texts = new WeakMap<Unit, Text>();
+function textOf(u: Unit): Text {
+	let t = texts.get(u);
+	if (!t) {
+		if (u.grid) t = new GridText(marker(u), u.grid);
+		else {
+			const s = block(u);
+			t = { tokens: () => tokens(s), length: () => s.length, toString: () => s, cut: (budget) => cutLines(s, budget), test: (re) => re.test(u.md) };
+		}
+		texts.set(u, t);
+	}
+	return t;
+}
+// A sheet's grid: kept as runs, or read back from its md. undefined for a sheet with no rows.
+const gridOf = (u: Unit): Grid | undefined => u.grid ?? parseGrid(u.md);
+
+// The text for the full text file. A sheet kept as runs is written out while the file stays within room characters,
+// so a small file cannot fill the disk. Past that each run is written once, by range.
+export function fullText(doc: Doc, room = Number.POSITIVE_INFINITY): string {
+	return doc.units
+		.map((u) => {
+			if (!u.grid) return block(u);
+			const t = textOf(u);
+			const length = t.length();
+			if (length > room) return [marker(u), ...runLines(u.grid)].join("\n");
+			room -= length;
+			return t.toString();
+		})
+		.join("\n\n");
+}
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const label = (u: Unit) => (u.kind === "sheet" ? (u.title ?? "") : String(u.n));
@@ -181,29 +214,10 @@ const inRange = (ref: string, g: ReturnType<typeof parseRange>) => {
 	return p.r <= g.r1 && q.r >= g.r0 && p.c <= g.c1 && q.c >= g.c0;
 };
 
-// Splits a sheet unit into its grid (header row of column letters, then numbered rows) and the notes after it.
-function sheetParts(u: Unit) {
-	const lines = u.md.split("\n");
-	if (!lines[0]?.startsWith("\t")) return { cols: [] as number[], rows: [] as string[][], extra: lines };
-	const cols = lines[0].split("\t").slice(1).map(colIndex);
-	let i = 1;
-	const rows: string[][] = [];
-	for (; i < lines.length && /^\d+(\t|$)/.test(lines[i] as string); i++) rows.push((lines[i] as string).split("\t"));
-	return { cols, rows, extra: lines.slice(i) };
-}
-
 export function sliceSheet(u: Unit, range: string): Unit {
 	const g = parseRange(range);
-	const { cols, rows, extra } = sheetParts(u);
-	const keep = cols.map((c, i) => [c, i] as const).filter(([c]) => c >= g.c0 && c <= g.c1);
-	const out = [["", ...keep.map(([c]) => colName(c))].join("\t")];
-	for (const r of rows) {
-		const n = Number(r[0]);
-		if (n < g.r0 || n > g.r1) continue;
-		const vals = keep.map(([, i]) => r[i + 1] ?? "");
-		while (vals.length && vals.at(-1) === "") vals.pop();
-		if (vals.length) out.push([r[0], ...vals].join("\t"));
-	}
+	const grid = gridOf(u) ?? { c0: 0, c1: -1, rows: [], extra: [u.md] };
+	const extra = grid.extra.flatMap((l) => l.split("\n"));
 	const notes = extra.filter((l) => {
 		const m = /^([A-Z]+\d+(?::[A-Z]+\d+)?) /.exec(l);
 		return m ? inRange(m[1] as string, g) : !/^merged: /.test(l);
@@ -213,8 +227,8 @@ export function sliceSheet(u: Unit, range: string): Unit {
 	if (mergedIn.length) notes.push(`merged: ${mergedIn.join(" ")}`);
 	// Drop section labels that lost all their entries.
 	const tidyNotes = notes.filter((l, i) => !/^[a-z ]+:$/.test(l) || (notes[i + 1] !== undefined && !/^[a-z ]+:/.test(notes[i + 1] as string)));
-	const cells = out.slice(1).reduce((n, l) => n + l.split("\t").slice(1).filter(Boolean).length, 0);
-	return { ...u, range: range.toUpperCase(), cells, md: [...out, ...tidyNotes].join("\n") };
+	const sliced = sliceGrid(grid, { c0: g.c0, c1: g.c1, r0: g.r0 - 1, r1: g.r1 - 1 }, tidyNotes);
+	return { ...u, range: range.toUpperCase(), cells: sliced.cells, md: "", grid: sliced.grid };
 }
 
 export type View = { budget?: number; part?: string; range?: string; find?: string; contents?: boolean; name: string; fullPath: string; filesDir: string };
@@ -231,21 +245,19 @@ function findText(units: Unit[], needle: string, budget: number, fullPath: strin
 		return `${at ? "…" : ""}${line.slice(at, at + 200)}…`;
 	};
 	for (const u of units) {
-		const found: string[] = [];
-		if (u.kind === "sheet") {
-			const { cols, rows, extra } = sheetParts(u);
-			for (const r of rows)
-				r.slice(1).forEach((v, i) => {
-					if (v.toLowerCase().includes(q)) found.push(`${colName(cols[i] ?? 0)}${r[0]}: ${clip(v)}`);
-				});
-			for (const l of extra) if (l.toLowerCase().includes(q)) found.push(clip(l));
-		} else for (const l of u.md.split("\n")) if (l.toLowerCase().includes(q)) found.push(clip(l.trim()));
-		if (!found.length) continue;
-		hits += found.length;
+		let found: { hits: number; lines: Iterable<string> };
+		// A sheet's matches are counted by run and listed only as far as they are printed.
+		if (u.kind === "sheet") found = findCells(gridOf(u) ?? { c0: 0, c1: -1, rows: [], extra: [u.md] }, q, clip);
+		else {
+			const lines = u.md.split("\n").filter((l) => l.toLowerCase().includes(q)).map((l) => clip(l.trim()));
+			found = { hits: lines.length, lines };
+		}
+		if (!found.hits) continue;
+		hits += found.hits;
 		if (used > budget) continue;
 		const head = u.kind === "sheet" ? `[sheet ${u.title}]` : `[${u.kind} ${u.n}]`;
 		const take: string[] = [];
-		for (const f of found) {
+		for (const f of found.lines) {
 			if (used + tokens(f) > budget) break;
 			used += tokens(f);
 			take.push(f);
@@ -266,7 +278,7 @@ export function render(doc: Doc, v: View): string {
 	const filesLine = `files: ${v.filesDir}`;
 	const withImages = (text: string) => (refs.test(text) ? `${filesLine}\n${text}` : text);
 	// Room for the files line, reserved when the text holds file references.
-	const reserve = (units: Unit[]) => (units.some((u) => refs.test(u.md)) ? tokens(`${filesLine}\n`) : 0);
+	const reserve = (units: Unit[]) => (units.some((u) => textOf(u).test(refs)) ? tokens(`${filesLine}\n`) : 0);
 	if (v.part || v.range || v.find) {
 		// --range alone applies to the first sheet.
 		let units = v.part ? parsePart(v.part, doc.units) : v.range && doc.units[0]?.kind === "sheet" ? [doc.units[0]] : doc.units;
@@ -282,8 +294,8 @@ export function render(doc: Doc, v: View): string {
 		}
 		return withImages(fit(units, limit - reserve(units), { budget, fullPath: v.fullPath, full: false }));
 	}
-	const all = doc.units.map((u) => block(u));
-	const sizes = all.map(tokens);
+	const all = doc.units.map(textOf);
+	const sizes = all.map((t) => t.tokens());
 	const total = sizes.reduce((a, b) => a + b, 0);
 	const kind = doc.units[0]?.kind ?? "section";
 	const count = doc.units.length;
@@ -292,7 +304,9 @@ export function render(doc: Doc, v: View): string {
 		// Drops the deepest outline level until the list fits, and cuts the list only when the top level alone is too long.
 		const room = budget - tokens(head.join("\n")) - 10;
 		let lines: string[] = [];
-		for (let level = 3; level >= 1; level--) {
+		let deepest = 1;
+		for (const e of outline(doc, sizes, Number.POSITIVE_INFINITY)) deepest = Math.max(deepest, e.level);
+		for (let level = deepest; level >= 1; level--) {
 			let entries = outline(doc, sizes, level);
 			if (!entries.length) entries = outline(doc, sizes, 1, true);
 			lines = entries.map(entryLine);
@@ -316,7 +330,7 @@ export function render(doc: Doc, v: View): string {
 		toc = [];
 		bodyBudget = limit - tokens(`${head.join("\n")}\n\n`);
 	}
-	const body = fitsWhole ? all.join(SEP) : fit(doc.units, bodyBudget, { budget, fullPath: v.fullPath, full: true });
+	const body = fitsWhole ? all.map(String).join(SEP) : fit(doc.units, bodyBudget, { budget, fullPath: v.fullPath, full: true });
 	if (fitsWhole && refs.test(body)) head.push(filesLine);
 	// The reserved files line goes when the printed text holds no file reference.
 	const reserved = head.indexOf(filesLine);
@@ -330,17 +344,17 @@ const SEP = "\n\n";
 // Prints whole units while they fit, the pointer line included, and stops before the first that does not.
 // Only a unit that is first and alone too large is cut inside.
 function fit(units: Unit[], room: number, f: Fit): string {
-	const texts = units.map((u) => block(u));
+	const texts = units.map(textOf);
 	let n = 0;
 	let used = 0;
 	for (; n < units.length; n++) {
-		const t = tokens(texts[n] as string) + (n ? tokens(SEP) : 0);
+		const t = (texts[n] as Text).tokens() + (n ? tokens(SEP) : 0);
 		if (used + t > room) break;
 		used += t;
 	}
-	if (n === units.length) return !f.full && !n ? "(empty)" : texts.join(SEP);
+	if (n === units.length) return !f.full && !n ? "(empty)" : texts.map(String).join(SEP);
 	for (; n > 0; n--) {
-		const out = [...texts.slice(0, n), more(undefined, units.slice(n), f)].join(SEP);
+		const out = [...texts.slice(0, n).map(String), more(undefined, units.slice(n), f)].join(SEP);
 		if (tokens(out) <= room) return out;
 	}
 	// The first unit alone is over the budget: print what fits of it.
@@ -348,7 +362,7 @@ function fit(units: Unit[], room: number, f: Fit): string {
 	const after = units.slice(1);
 	let space = room - tokens(more(first, after, f, "1048576\t")) - tokens(SEP);
 	for (let tries = 0; tries < 5; tries++) {
-		const cut = cutLines(texts[0] as string, Math.max(0, space));
+		const cut = (texts[0] as Text).cut(Math.max(0, space));
 		const out = [cut.text, more(first, after, f, cut.lastLine)].filter(Boolean).join(SEP);
 		const over = tokens(out) - room;
 		if (over <= 0 || space <= 0) return out;

@@ -2,8 +2,15 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { cacheKey, detect, parseArgs, run } from "../../skills/to-markdown/scripts/to-markdown.ts";
+import { createHash } from "node:crypto";
+import { truncateSync } from "node:fs";
+import { cacheKey, detect, hashFile, inspect, parseArgs, run } from "../../skills/to-markdown/scripts/to-markdown.ts";
+import { decodeCommand } from "../../skills/to-markdown/scripts/lib/media.ts";
+import { readOdf } from "../../skills/to-markdown/scripts/lib/odf.ts";
+import { readFileSync } from "node:fs";
+import type { Zip } from "../../lib/zip.ts";
 import { readOffice } from "../../skills/to-markdown/scripts/lib/office.ts";
+import { outlineItems } from "../../skills/to-markdown/scripts/lib/pdf.ts";
 import { estimateTokens as tokens } from "../../lib/tokens.ts";
 
 const cache = mkdtempSync(join(tmpdir(), "to-markdown-test-"));
@@ -600,3 +607,152 @@ test.skipIf(!speechReady)("a video without an audio track says so", async () => 
 	else process.env["TO_MARKDOWN_WHISPER_MODEL"] = before;
 	expect(out).toBe("the video has no audio track, so there is no speech to transcribe");
 }, 30000);
+
+describe("inputs of any size", () => {
+	test("a recording is hashed as a stream and never read whole", async () => {
+		const wav = Buffer.concat([Buffer.from("RIFF\0\0\0\0WAVEfmt "), Buffer.alloc(200_000, 3)]);
+		const file = await input("long.wav", wav);
+		const input0 = await inspect(file, () => {
+			throw new Error("read whole");
+		});
+		expect(input0.format).toBe("media");
+		expect(input0.bytes.length).toBe(0);
+		expect(input0.hash).toBe(createHash("sha256").update(wav).digest("hex"));
+	});
+
+	test("a recording past the old 512 MiB limit is accepted without reading it into memory", async () => {
+		// A sparse file: 600 MiB long but it takes no disk space.
+		const file = await input("huge.wav", "RIFF\0\0\0\0WAVEfmt ");
+		truncateSync(file, 600 * 1024 * 1024);
+		const found = await inspect(file, () => {
+			throw new Error("read whole");
+		});
+		expect(found.format).toBe("media");
+		expect(found.hash).toBe(await hashFile(file));
+	});
+
+	test("ffmpeg decodes the whole recording, with no time cut", () => {
+		const command = decodeCommand("ffmpeg", "talk.mp3", "out.wav");
+		expect(command).not.toContain("-t");
+		expect(command.slice(-2)).toEqual(["wav", "out.wav"]);
+	});
+
+	test("PDF bookmarks keep every level", () => {
+		type Bookmark = { title: string; page: number; down?: Bookmark[] };
+		let node: Bookmark = { title: "Level 5", page: 4 };
+		for (let level = 4; level >= 1; level--) node = { title: `Level ${level}`, page: level - 1, down: [node] };
+		const items = outlineItems([node, { title: "Linked", uri: "#x" }], () => 6);
+		expect(items.map((i) => [i.level, i.title, i.page])).toEqual([
+			[1, "Level 1", 1], [2, "Level 2", 2], [3, "Level 3", 3], [4, "Level 4", 4], [5, "Level 5", 5], [1, "Linked", 7],
+		]);
+	});
+
+	test("OpenDocument repeats with content are expanded in full and empty filler is not built", () => {
+		const content = (body: string) => zip({ "mimetype": "application/vnd.oasis.opendocument.spreadsheet", "content.xml": `<office:document-content><office:body>${body}</office:body></office:document-content>` });
+		const cell = (text: string, repeat = 1) => `<table:table-cell office:value-type="string" table:number-columns-repeated="${repeat}"><text:p>${text}</text:p></table:table-cell>`;
+		const filler = '<table:table-row table:number-rows-repeated="1048000"><table:table-cell table:number-columns-repeated="16384"/></table:table-row>';
+		// Past the old caps of 10,000 rows and 1,024 columns.
+		const rows = `<table:table-row table:number-rows-repeated="10001">${cell("x")}</table:table-row><table:table-row>${cell("y", 1100)}<table:table-cell table:number-columns-repeated="15000"/></table:table-row>`;
+		const sheet = readOdf(content(`<office:spreadsheet><table:table table:name="S">${rows}${filler}</table:table></office:spreadsheet>`));
+		expect(sheet.units[0]?.range).toBe("A1:APH10002");
+		expect(sheet.units[0]?.cells).toBe(10001 + 1100);
+
+		const text = readOdf(content(`<office:text><table:table><table:table-row table:number-rows-repeated="3">${cell("a", 70)}<table:table-cell table:number-columns-repeated="16000"/></table:table-row>${filler}</table:table></office:text>`));
+		const table = text.units.map((u) => u.md).join("\n").split("\n").filter((l) => l.startsWith("|"));
+		expect(table).toHaveLength(4);
+		expect(table[0]?.split("|").length).toBe(72);
+	});
+});
+
+describe("OpenDocument repeats kept as runs", () => {
+	const ods = (rows: string) => zip({ "mimetype": "application/vnd.oasis.opendocument.spreadsheet", "content.xml": `<office:document-content><office:body><office:spreadsheet><table:table table:name="S">${rows}</table:table></office:spreadsheet></office:body></office:document-content>` });
+	const str = (text: string, attrs = "") => `<table:table-cell office:value-type="string"${attrs}><text:p>${text}</text:p></table:table-cell>`;
+	const num = (v: number, attrs = "") => `<table:table-cell office:value-type="float" office:value="${v}"${attrs}/>`;
+	const row = (cells: string, repeat = 1) => `<table:table-row table:number-rows-repeated="${repeat}">${cells}</table:table-row>`;
+
+	test("one cell repeated across every column and row prints a budgeted table and its pointer at once", async () => {
+		const file = await input("bomb.ods", ods(row(str("x", ' table:number-columns-repeated="16384"'), 1048576)));
+		const start = performance.now();
+		const out = await run([file]);
+		expect(performance.now() - start).toBeLessThan(2000);
+		expect(out).toMatch(/^bomb\.ods · 1 sheet · ~\d+k tokens\n\n\[sheet S\] A1:XFD1048576, 17179869184 cells\n\tA\tB\tC\t/);
+		expect(out).toMatch(/…\n\n\[more: --budget 12000 \| --find TEXT \| full text: .+document\.md\]$/);
+		expect(tokens(`${out}\n`)).toBeLessThanOrEqual(6000);
+		// The full text file writes each run once instead of seventeen billion cells.
+		const full = readFileSync(/full text: (.+)\]$/.exec(out)?.[1] as string, "utf8");
+		expect(full).toBe("[sheet S] A1:XFD1048576, 17179869184 cells\ncells by range:\nA1:XFD1048576\tx\n");
+		expect(await run([file, "--range", "XFC1048575:XFD1048576"])).toBe("[sheet S] XFC1048575:XFD1048576, 4 cells\n\tXFC\tXFD\n1048575\tx\tx\n1048576\tx\tx");
+		const found = await run([file, "--find", "x", "--budget", "200"]);
+		expect(found).toStartWith("[sheet S]\nA1: x\nB1: x\n");
+		expect(found).toMatch(/\n\[171798\d+ more matches: grep .+\]$/);
+	});
+
+	test("a value filled down a whole column prints its dimension, first rows, far end and formula", async () => {
+		const rows = row(str("n") + str("double")) + row(num(7) + num(14, ' table:formula="of:=[.A2]*2"'), 1048575);
+		const file = await input("fill.ods", ods(rows));
+		const start = performance.now();
+		const out = await run([file]);
+		expect(performance.now() - start).toBeLessThan(2000);
+		expect(out).toContain("[sheet S] A1:B1048576, 2097152 cells\n\tA\tB\n1\tn\tdouble\n2\t7\t14\n3\t7\t14\n");
+		expect(out).toMatch(/\[more: --part "S" --range A\d+:B1048576 \| --find TEXT \| full text: /);
+		// Every repeat of the row holds the same text, which reads A2 wherever it sits, so A2 prints as A$2.
+		expect(await run([file, "--range", "A1048575:B1048576"])).toBe("[sheet S] A1048575:B1048576, 4 cells\n\tA\tB\n1048575\t7\t14\n1048576\t7\t14\nformulas:\nB2:B1048576 =A$2*2");
+	});
+
+	test("a repeated formula is not shifted: its references are made absolute along the repeated axes", () => {
+		const f = (text: string, attrs = "") => num(2, ` table:formula="${text}"${attrs}`);
+		const rows =
+			row(num(1) + f("of:=[.A1]*2")) +
+			row(num(1) + f("of:=[.A2]*2", ' table:number-columns-repeated="2"'), 1000000) +
+			row(f("of:=[.A1]+[.$C$1]+SUM([.A2:.B9])+[$Other.A3]+SUM([.A:.A])+MyName", ' table:number-columns-repeated="3"')) +
+			row(f("of:=[.D1]+[.$C$1]+SUM([.A2:.B9])", ""), 3) +
+			row(f("msoxl:=A2*2"), 2);
+		const sheet = readOdf(ods(rows)).units[0];
+		expect(sheet?.range).toBe("A1:C1000007");
+		expect(sheet?.grid?.extra).toEqual([
+			"formulas:",
+			"B1 =A1*2",
+			"B2:C1000001 =$A$2*2",
+			"A1000002:C1000002 =$A1+$C$1+SUM($A2:$B9)+Other!$A3+SUM([.$A:.$A])+MyName",
+			"A1000003:A1000005 =D$1+$C$1+SUM(A$2:B$9)",
+			"same formula in each cell:",
+			"A1000006:A1000007 =A2*2",
+		]);
+	});
+
+	test("--find reaches a value after a long run", async () => {
+		const file = await input("needle.ods", ods(row(num(7), 1048575) + row(str("needle"))));
+		const start = performance.now();
+		expect(await run([file, "--find", "needle"])).toBe("[sheet S]\nA1048576: needle");
+		expect(performance.now() - start).toBeLessThan(2000);
+	});
+
+	test("a text table too large to write out prints each run once and lists the repeats", () => {
+		const content = `<office:document-content><office:body><office:text><table:table>${row(`<table:table-cell table:number-columns-repeated="16384"><text:p>x</text:p></table:table-cell>`, 1048576)}</table:table></office:text></office:body></office:document-content>`;
+		const start = performance.now();
+		const doc = readOdf(zip({ "mimetype": "application/vnd.oasis.opendocument.text", "content.xml": content }));
+		expect(performance.now() - start).toBeLessThan(2000);
+		expect(doc.units[0]?.md).toBe("| x |\n|---|\n\nrepeated: row 1 1048576 times, row 1 cell 1 16384 times");
+	});
+});
+
+describe("ZIP64 inputs", () => {
+	test("an XLSX re-zipped as ZIP64 reads the same as the original", async () => {
+		for (const args of [[], ["--range", "A1:B2"], ["--find", "anton"]]) {
+			const a = await run([fixture("tables.xlsx"), ...args]);
+			const b = await run([fixture("tables-zip64.xlsx"), ...args]);
+			expect(b.replace("tables-zip64.xlsx", "tables.xlsx").replace(/full text: \S+/g, "")).toBe(a.replace(/full text: \S+/g, ""));
+		}
+	});
+
+	test("a zip over the in-memory limit is read from the file by offset", async () => {
+		const file = fixture("tables-zip64.xlsx");
+		const found = await inspect(file, () => {
+			throw new Error("read whole");
+		}, 100);
+		expect(found).toMatchObject({ format: "office", ext: "xlsx" });
+		expect(found.bytes.length).toBe(0);
+		expect(found.hash).toBe(await hashFile(file));
+		expect(readOffice(found.zip as Zip, "xlsx")).toEqual(readOffice(readFileSync(file), "xlsx"));
+	});
+});

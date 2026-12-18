@@ -1,19 +1,22 @@
 #!/usr/bin/env bun
 // Reads a local document and prints it as token-lean Markdown. Conversions are cached by content hash.
+import { constants } from "node:buffer";
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
+import { createReadStream, existsSync } from "node:fs";
+import { mkdir, open, readdir, readFile, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import type { Doc } from "./lib/doc.ts";
 import type { Crop } from "./lib/pdf.ts";
 import { DEFAULT_BUDGET, fullText, parsePart, render } from "./lib/output.ts";
-import { openZip } from "../../../lib/zip.ts";
+import { openZip, openZipFile, type Zip } from "../../../lib/zip.ts";
 
-const READER_VERSION = "2.1";
-const MAX_INPUT = 512 * 1024 * 1024;
+const READER_VERSION = "2.2";
 const CACHE_ENTRIES = 100;
 const MIN_BUDGET = 200;
+// A sheet kept as runs is written out in full in document.md up to this many times the input's size plus a million
+// characters, the zip guard's ratio. Past that its runs are written once each, so a tiny file cannot fill the disk.
+const FULL_TEXT_RATIO = 200;
 
 const USAGE = `Usage: bun scripts/to-markdown.ts <file> [options]
   --part SPEC     pages, slides, sections or sheets: 3, 2-5, 1,4, 7- or a sheet name (alias --pages)
@@ -96,19 +99,7 @@ export function detect(bytes: Uint8Array, ext: string): { format: Format; ext: s
 	if (ascii.startsWith("%PDF") || (ascii.includes("%PDF-") && ext === "pdf")) return { format: "pdf", ext: "pdf" };
 	if (head.readUInt32BE(0) === 0xd0cf11e0) return { format: "cfb", ext };
 	if (ascii.startsWith("{\\rtf")) return { format: "rtf", ext: "rtf" };
-	if (head.readUInt32BE(0) === 0x504b0304) {
-		const names = zipNames(bytes);
-		if (names.includes("[Content_Types].xml") || names.includes("_rels/.rels")) {
-			const kind = names.some((n) => n.startsWith("word/")) ? "docx" : names.some((n) => n.startsWith("ppt/")) ? "pptx" : names.some((n) => n.startsWith("xl/")) ? "xlsx" : "";
-			if (kind) return { format: "office", ext: ext.startsWith(kind.slice(0, 3)) ? ext : kind };
-		}
-		const mime = ascii.slice(30, 64);
-		if (mime.startsWith("mimetypeapplication/epub+zip")) return { format: "epub", ext: "epub" };
-		if (mime.startsWith("mimetypeapplication/vnd.oasis.opendocument")) return { format: "odf", ext };
-		if (names.includes("META-INF/container.xml")) return { format: "epub", ext: "epub" };
-		if (names.includes("content.xml")) return { format: "odf", ext };
-		throw new Error("this zip archive is not an Office, OpenDocument or EPUB file");
-	}
+	if (head.readUInt32BE(0) === 0x504b0304) return detectZip(zipNames(bytes), ascii, ext);
 	const hex = head.toString("hex", 0, Math.min(64, bytes.length));
 	if (/^(89504e47|ffd8ff|47494638|49492a00|4d4d002a)/.test(hex) || /^RIFF.{4}WEBP/s.test(ascii)) return { format: "image", ext };
 	if (MEDIA.test(ext) || /^(RIFF.{4}WAVE|fLaC|OggS|.{4}ftyp)/s.test(ascii) || hex.startsWith("1a45dfa3")) return { format: "media", ext };
@@ -122,19 +113,35 @@ export function detect(bytes: Uint8Array, ext: string): { format: Format; ext: s
 	throw new Error(`unrecognised file type${ext ? ` .${ext}` : ""}`);
 }
 
+// A zip's format from its entry names and its first bytes (ascii).
+function detectZip(names: string[], ascii: string, ext: string): { format: Format; ext: string } {
+	if (names.includes("[Content_Types].xml") || names.includes("_rels/.rels")) {
+		const kind = names.some((n) => n.startsWith("word/")) ? "docx" : names.some((n) => n.startsWith("ppt/")) ? "pptx" : names.some((n) => n.startsWith("xl/")) ? "xlsx" : "";
+		if (kind) return { format: "office", ext: ext.startsWith(kind.slice(0, 3)) ? ext : kind };
+	}
+	const mime = ascii.slice(30, 64);
+	if (mime.startsWith("mimetypeapplication/epub+zip")) return { format: "epub", ext: "epub" };
+	if (mime.startsWith("mimetypeapplication/vnd.oasis.opendocument")) return { format: "odf", ext };
+	if (names.includes("META-INF/container.xml")) return { format: "epub", ext: "epub" };
+	if (names.includes("content.xml")) return { format: "odf", ext };
+	throw new Error("this zip archive is not an Office, OpenDocument or EPUB file");
+}
+
 // Lists entry names from the zip central directory without inflating anything.
 function zipNames(bytes: Uint8Array): string[] {
 	return openZip(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)).names;
 }
 
-async function convert(bytes: Uint8Array, format: Format, ext: string, o: Options): Promise<Doc> {
+async function convert(input: Input, o: Options): Promise<Doc> {
+	const { bytes, format, ext } = input;
+	const zip = input.zip ?? bytes;
 	switch (format) {
 		case "office":
-			return (await import("./lib/office.ts")).readOffice(bytes, ext);
+			return (await import("./lib/office.ts")).readOffice(zip, ext);
 		case "odf":
-			return (await import("./lib/odf.ts")).readOdf(bytes);
+			return (await import("./lib/odf.ts")).readOdf(zip);
 		case "epub":
-			return (await import("./lib/epub.ts")).readEpub(bytes);
+			return (await import("./lib/epub.ts")).readEpub(zip);
 		case "cfb":
 			return (await import("./lib/legacy.ts")).readLegacy(bytes, ext);
 		case "rtf":
@@ -168,15 +175,43 @@ export async function cacheKey(hash: string, format: Format, ocr: Options["ocr"]
 	return createHash("sha256").update(`${hash}\0${READER_VERSION}\0${ocr}${model ? `\0${model}` : ""}`).digest("hex").slice(0, 24);
 }
 
-type Input = { bytes: Uint8Array; format: Format; ext: string; hash: string };
+// A recording is not held in memory: it is hashed as a stream and ffmpeg reads the file itself. Nor is a zip too
+// large for one Buffer: zip reads its directory and entries from the file by offset, and bytes is empty.
+type Input = { bytes: Uint8Array; format: Format; ext: string; hash: string; size: number; zip?: Zip };
 
-async function inspect(path: string): Promise<Input> {
+const HEAD_BYTES = 64 * 1024;
+
+export async function hashFile(path: string): Promise<string> {
+	const hash = createHash("sha256");
+	for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer);
+	return hash.digest("hex");
+}
+
+// `readWhole` and `wholeLimit` are injectable so tests can prove a recording, or a zip over the limit, is never read whole.
+export async function inspect(path: string, readWhole: (path: string) => Promise<Uint8Array> = readFile, wholeLimit = constants.MAX_LENGTH): Promise<Input> {
 	const info = await stat(path);
 	if (!info.isFile()) throw new Error(`${path} is not a file`);
-	if (info.size > MAX_INPUT) throw new Error("files over 512 MiB are not supported");
-	const bytes = new Uint8Array(await readFile(path));
-	const { format, ext } = detect(bytes, extname(path).slice(1).toLowerCase());
-	return { bytes, format, ext, hash: createHash("sha256").update(bytes).digest("hex") };
+	const ext = extname(path).slice(1).toLowerCase();
+	const file = await open(path, "r");
+	const head = new Uint8Array(Math.min(info.size, HEAD_BYTES));
+	try {
+		await file.read(head, 0, head.length, 0);
+	} finally {
+		await file.close();
+	}
+	// Only a zip needs the whole file to be recognised. Every other signature lies in the first bytes.
+	const isZip = head.length >= 4 && Buffer.from(head).readUInt32BE(0) === 0x504b0304;
+	if (!isZip) {
+		const found = detect(head, ext);
+		if (found.format === "media") return { bytes: new Uint8Array(), ...found, hash: await hashFile(path), size: info.size };
+	} else if (info.size > wholeLimit) {
+		const zip = openZipFile(path);
+		const found = detectZip(zip.names, Buffer.from(head.subarray(0, 64)).toString("latin1"), ext);
+		return { bytes: new Uint8Array(), ...found, hash: await hashFile(path), size: info.size, zip };
+	}
+	const bytes = new Uint8Array(await readWhole(path));
+	const { format, ext: kind } = detect(bytes, ext);
+	return { bytes, format, ext: kind, hash: createHash("sha256").update(bytes).digest("hex"), size: info.size };
 }
 
 async function load(input: Input, o: Options): Promise<{ doc: Doc; dir: string }> {
@@ -189,7 +224,7 @@ async function load(input: Input, o: Options): Promise<{ doc: Doc; dir: string }
 		const doc = JSON.parse(await readFile(join(dir, "doc.json"), "utf8")) as Doc;
 		return { doc: { ...doc, files: new Map() }, dir };
 	}
-	const doc = await convert(input.bytes, input.format, input.ext, { ...o, ocr });
+	const doc = await convert(input, { ...o, ocr });
 	await mkdir(root, { recursive: true });
 	const tmp = `${dir}.${process.pid}.tmp`;
 	await rm(tmp, { recursive: true, force: true });
@@ -200,7 +235,7 @@ async function load(input: Input, o: Options): Promise<{ doc: Doc; dir: string }
 		await writeFile(file, data);
 	}
 	await writeFile(join(tmp, "doc.json"), JSON.stringify({ ...doc, files: undefined }));
-	await writeFile(join(tmp, "document.md"), `${fullText(doc)}\n`);
+	await writeFile(join(tmp, "document.md"), `${fullText(doc, FULL_TEXT_RATIO * input.size + 1e6)}\n`);
 	await rm(dir, { recursive: true, force: true });
 	await rename(tmp, dir);
 	await prune(root);
@@ -215,6 +250,7 @@ async function renderImages(input: Input, o: Options): Promise<string> {
 	const pdf = await import("./lib/pdf.ts");
 	const magic = MAGIC[input.format] ?? (input.format === "image" ? input.ext || "png" : undefined);
 	if (!magic) throw new Error("--render and --thumbnails work on PDF, EPUB and image files; read Office files as text");
+	if (input.zip) throw new Error("this file is too large to hold in memory, so --render and --thumbnails cannot open it; read it as text");
 	if (magic === "webp" || /^RIFF.{4}WEBP/s.test(Buffer.from(input.bytes.subarray(0, 12)).toString("latin1"))) throw new Error("--render does not read WebP images; view the image file directly");
 	const doc = pdf.open(input.bytes, magic);
 	const count = doc.countPages();

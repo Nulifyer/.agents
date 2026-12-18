@@ -14,7 +14,6 @@ export type SpeechModel = keyof typeof SPEECH_MODELS;
 export const modelUrl = (name: SpeechModel): string => `https://huggingface.co/ggerganov/whisper.cpp/resolve/main/${SPEECH_MODELS[name].file}`;
 const CHUNK_SECONDS = 300;
 const PARAGRAPH_SECONDS = 30;
-const MAX_SECONDS = 4 * 3600;
 
 export const modelFile = (cacheRoot: string, name: SpeechModel): string => join(cacheRoot, "models", SPEECH_MODELS[name].file);
 // The override wins, then turbo if it was downloaded, then small.
@@ -48,6 +47,9 @@ const clock = (s: number) => {
 	return `${h ? `${h}:${String(m).padStart(2, "0")}` : m}:${String(sec).padStart(2, "0")}`;
 };
 
+// The whole recording, however long, as 16 kHz mono WAV for whisper. RF64 keeps a WAV past 4 GB (about 37 hours) valid.
+export const decodeCommand = (ffmpeg: string, input: string, wav: string): string[] => [ffmpeg, "-hide_banner", "-nostdin", "-i", input, "-vn", "-ac", "1", "-ar", "16000", "-rf64", "auto", "-f", "wav", wav];
+
 type Segment = { offsets: { from: number; to: number }; text: string };
 
 export async function readMedia(path: string, video: boolean, cacheRoot: string): Promise<Doc> {
@@ -59,7 +61,7 @@ export async function readMedia(path: string, video: boolean, cacheRoot: string)
 	const dir = await mkdtemp(join(tmpdir(), "to-markdown-media-"));
 	try {
 		const wav = join(dir, "audio.wav");
-		const log = await exec([ffmpeg, "-hide_banner", "-nostdin", "-i", path, "-vn", "-ac", "1", "-ar", "16000", "-t", String(MAX_SECONDS), "-f", "wav", wav]).catch((error: unknown) => {
+		const log = await exec(decodeCommand(ffmpeg, path, wav)).catch((error: unknown) => {
 			// ffmpeg lists the input's streams before it fails; with no audio stream there is nothing to transcribe.
 			if (error instanceof ToolError && /Stream #\d/.test(error.log) && !/Stream #\d[^\n]*: Audio:/.test(error.log))
 				throw new Error(`the ${video ? "video" : "file"} has no audio track, so there is no speech to transcribe`);
@@ -102,7 +104,6 @@ export async function readMedia(path: string, video: boolean, cacheRoot: string)
 		doc.meta.push(`${clock(seconds)} ${video ? "video" : "audio"}, speech ${result.result?.language ?? "?"}, ${label} transcript`);
 		if (!segs.length) doc.meta.push("! no speech found");
 		if (video) doc.meta.push("! transcript only: the frames are not described");
-		if (seconds > MAX_SECONDS) doc.meta.push(`! only the first ${MAX_SECONDS / 3600} hours were transcribed`);
 		return doc;
 	} finally {
 		await rm(dir, { recursive: true, force: true });

@@ -115,15 +115,7 @@ export async function readPdf(bytes: Uint8Array, mode: "auto" | "off" | "force")
 	await closeOcr();
 	const outline = pdf.loadOutline();
 	if (outline) {
-		const items: OutlineItem[] = [];
-		const walk = (list: NonNullable<ReturnType<mupdf.Document["loadOutline"]>>, depth: number) => {
-			for (const o of list) {
-				const page = o.page ?? (o.uri ? pdf.resolveLink(o.uri) : -1);
-				if (o.title && page >= 0) items.push({ level: depth, title: o.title.trim(), page: page + 1 });
-				if (o.down && depth < 3) walk(o.down, depth + 1);
-			}
-		};
-		walk(outline, 1);
+		const items = outlineItems(outline, (uri) => pdf.resolveLink(uri));
 		if (items.length) out.outline = items;
 	}
 	if (ocrPages.length) out.meta.push(`OCR: ${ranges(ocrPages)}`);
@@ -131,6 +123,27 @@ export async function readPdf(bytes: Uint8Array, mode: "auto" | "off" | "force")
 	if (empty.length) out.meta.push(`! no text on pages ${ranges(empty)}${mode === "off" ? "; try --ocr auto" : ""}`);
 	if (repairNotes.length) out.meta.push(`! damaged PDF: ${repairNotes[0]}`);
 	return out;
+}
+
+type PdfOutline = { title?: string; page?: number; uri?: string; down?: PdfOutline[] };
+
+// Every level of the bookmarks, in order. Each list is walked with its own stack, so a deep outline cannot overflow
+// the call stack, and bookmarks are a tree in mupdf, so the walk ends.
+export function outlineItems(outline: PdfOutline[], resolveLink: (uri: string) => number): OutlineItem[] {
+	const items: OutlineItem[] = [];
+	const stack: { list: PdfOutline[]; index: number }[] = [{ list: outline, index: 0 }];
+	while (stack.length) {
+		const top = stack.at(-1) as { list: PdfOutline[]; index: number };
+		const o = top.list[top.index++];
+		if (!o) {
+			stack.pop();
+			continue;
+		}
+		const page = o.page ?? (o.uri ? resolveLink(o.uri) : -1);
+		if (o.title && page >= 0) items.push({ level: stack.length, title: o.title.trim(), page: page + 1 });
+		if (o.down?.length) stack.push({ list: o.down, index: 0 });
+	}
+	return items;
 }
 
 // Wrapped lines join into one paragraph; short lines such as list items and code keep their breaks.

@@ -13,7 +13,7 @@
 | RTF | Text, headings from outline levels and heading styles, tables, PNG and JPEG pictures | Headers and footers, other picture types |
 | Saved HTML page (HTML, HTM, XHTML) | Visible text as sections at headings, the title, lists, tables, links with absolute URLs, MathML as plain text. Text uses the page's declared charset | Scripts, styles, SVG drawings, `nav` menus, buttons and form fields, elements marked `hidden` or `aria-hidden`, image files, targets of relative links, content a script would load |
 | EML, MSG | From, To, Cc, Date and Subject, the plain-text body (or HTML converted), attachments saved to files | Attached messages inside an MSG are listed but not extracted |
-| Audio and video | Whisper transcript with automatic language detection, up to four hours | Speaker names, frames |
+| Audio and video | Whisper transcript of the whole recording with automatic language detection | Speaker names, frames |
 
 OCR uses English data from tesseract.js. Other scripts come out poorly.
 
@@ -21,4 +21,6 @@ Speech needs `ffmpeg` and `whisper-cli` (from whisper.cpp) on PATH, plus a model
 
 Rendered pages fit Claude's image limit for current models: at most 2,576 px on the long edge and 4,784 image tokens. Older models scale them down further. Rendering works on PDF, EPUB, and PNG, JPEG, TIFF, BMP and GIF images. It does not work on WebP images or Office files.
 
-Files over 512 MiB are refused. Zip-based files are checked for size and compression ratio before they are read.
+Files of any size are read. A recording is hashed as a stream and never held in memory. Zip-based files are checked for their compression ratio before they are read.
+
+When an OpenDocument file repeats a row or cell so often that writing it out would pass 200 times the file's size, the full-text file lists each repeated block once with its range, and a text table prints each repeated row and cell once followed by a line saying how many times it repeats.
