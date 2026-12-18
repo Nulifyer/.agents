@@ -7,6 +7,6 @@ try {
 	console.error(
 		`YouTube transcript setup failed: ${error instanceof Error ? error.message : String(error)}`,
 	);
-	console.error("From the youtube-transcript skill directory, run bun run setup.");
+	console.error("From the repository root, run bun run setup.");
 	process.exitCode = 1;
 }

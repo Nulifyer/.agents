@@ -2,14 +2,16 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { estimateTokens } from "../../lib/tokens.ts";
 import {
 	normalizedVideoUrl,
 	parseArgs,
 	parseVideoId,
+	previewText,
 	readYouTubeTranscript,
 	renderMarkdown,
 	type TranscriptClient,
-} from "./youtube-transcript.ts";
+} from "../../skills/youtube-transcript/scripts/youtube-transcript.ts";
 
 const roots: string[] = [];
 
@@ -100,6 +102,33 @@ describe("youtube transcript", () => {
 			pretty: false,
 			help: false,
 		});
+	});
+
+	test("bounds the preview in tokens and ends it on a whole word", () => {
+		const text = "the compiler folds constant branches before inlining ".repeat(200);
+		const preview = previewText(text, 250);
+		expect(preview.length).toBeLessThan(text.length);
+		expect(estimateTokens(preview)).toBeLessThanOrEqual(250);
+		expect(text.startsWith(`${preview} `)).toBe(true);
+		expect(previewText("short", 250)).toBe("short");
+	});
+
+	test("fills the preview budget and cuts a first run longer than the budget", () => {
+		const text = "the compiler folds constant branches before inlining ".repeat(200);
+		const preview = previewText(text, 1_000);
+		expect(estimateTokens(preview)).toBeLessThanOrEqual(1_000);
+		expect(estimateTokens(preview)).toBeGreaterThan(990);
+		const next = text.slice(preview.length).match(/^\s*\S+/)?.[0] ?? "";
+		expect(estimateTokens(`${preview}${next}`)).toBeGreaterThan(1_000);
+		expect(text.startsWith(`${preview} `)).toBe(true);
+
+		const url = `https://example.com/${"a1".repeat(400)} then words`;
+		const cut = previewText(url, 50);
+		expect(cut.length).toBeGreaterThan(0);
+		expect(url.startsWith(cut)).toBe(true);
+		expect(estimateTokens(cut)).toBeLessThanOrEqual(50);
+		expect(estimateTokens(url.slice(0, cut.length + 1))).toBeGreaterThan(50);
+		expect(parseArgs(["M7lc1UVf-VE", "--max-tokens", "500"]).options.maxTokens).toBe(500);
 	});
 
 	test("renders readable timestamp groups with source links", () => {

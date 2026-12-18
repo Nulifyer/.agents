@@ -5,11 +5,13 @@ import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { YouTubeTranscriptApi } from "@hallelx/youtube-transcript";
+import { estimateTokens } from "../../../lib/tokens.ts";
 
 const TOOL_VERSION = "1";
 const TRANSCRIPT_PACKAGE = "@hallelx/youtube-transcript@0.2.0";
-const DEFAULT_MAX_CHARS = 4_000;
-const MAX_MAX_CHARS = 20_000;
+const DEFAULT_MAX_TOKENS = 1_000;
+const MIN_MAX_TOKENS = 250;
+const MAX_MAX_TOKENS = 5_000;
 const DEFAULT_TIMEOUT_SECONDS = 30;
 const MAX_TIMEOUT_SECONDS = 300;
 const DEFAULT_TIMESTAMP_INTERVAL = 30;
@@ -33,7 +35,7 @@ export interface TranscriptOptions {
 	kind?: TrackKind;
 	translate?: string;
 	list?: boolean;
-	maxChars?: number;
+	maxTokens?: number;
 	timeoutSeconds?: number;
 	timestampInterval?: number;
 	cacheDir?: string;
@@ -70,9 +72,9 @@ export interface TranscriptResult {
 	timeoutSeconds: number;
 	markdownPath: string;
 	segmentsPath: string;
-	previewMaxChars: number;
+	previewMaxTokens: number;
 	text: string;
-	textLength: number;
+	textTokens: number;
 	textTruncated: boolean;
 	warnings: string[];
 }
@@ -146,7 +148,7 @@ function usage(): string {
 		"  --kind any|manual|generated      Caption type (default: any)",
 		"  --translate CODE                 Translate the selected caption track",
 		"  --list                           List tracks without fetching text",
-		"  --max-chars N                    Preview size, 1000-20000 (default: 4000)",
+		"  --max-tokens N                   Preview size in estimated tokens, 250-5000 (default: 1000)",
 		"  --timeout N                      Request timeout in seconds, 5-300 (default: 30)",
 		"  --timestamp-interval N           Seconds per Markdown group, 5-300 (default: 30)",
 		"  --cache-dir PATH                 Transcript cache root",
@@ -212,8 +214,8 @@ export function parseArgs(args: string[]): {
 			const value = args[++index];
 			if (!value) throw new Error("--translate expects a language code");
 			options.translate = value;
-		} else if (argument === "--max-chars")
-			options.maxChars = parseNumber(args[++index], argument);
+		} else if (argument === "--max-tokens")
+			options.maxTokens = parseNumber(args[++index], argument);
 		else if (argument === "--timeout")
 			options.timeoutSeconds = parseNumber(args[++index], argument);
 		else if (argument === "--timestamp-interval")
@@ -548,14 +550,44 @@ async function publishCache(
 	if (movedStale) await rm(staleDir, { recursive: true, force: true });
 }
 
+/** The largest index in ends whose prefix fits; estimateTokens never falls as a prefix grows. */
+function longestFitting(text: string, ends: number[], maxTokens: number): number | undefined {
+	let low = -1;
+	let high = ends.length - 1;
+	while (low < high) {
+		const middle = Math.ceil((low + high + 1) / 2);
+		if (estimateTokens(text.slice(0, ends[middle]).trimEnd()) <= maxTokens) low = middle;
+		else high = middle - 1;
+	}
+	return low >= 0 ? ends[low] : undefined;
+}
+
+/**
+ * The longest run of whole words from the start whose estimate fits in maxTokens. When even the first word does
+ * not fit, the longest prefix of it that does.
+ */
+export function previewText(text: string, maxTokens: number): string {
+	if (estimateTokens(text) <= maxTokens) return text;
+	const wordEnds = [...text.matchAll(/\S+/g)].map((match) => match.index + match[0].length);
+	const end = longestFitting(text, wordEnds, maxTokens);
+	if (end !== undefined) return text.slice(0, end).trimEnd();
+	const characterEnds: number[] = [];
+	let index = 0;
+	for (const character of text) {
+		index += character.length;
+		characterEnds.push(index);
+	}
+	return text.slice(0, longestFitting(text, characterEnds, maxTokens) ?? 0).trimEnd();
+}
+
 function buildResult(
 	cached: CachedTranscript,
 	cacheHit: boolean,
-	maxChars: number,
+	maxTokens: number,
 	timeoutSeconds: number,
 ): TranscriptResult {
 	const text = cached.manifest.transcriptText;
-	const truncated = text.length > maxChars;
+	const preview = previewText(text, maxTokens);
 	return {
 		operation: "youtube_transcript",
 		videoId: cached.manifest.videoId,
@@ -572,10 +604,10 @@ function buildResult(
 		timeoutSeconds,
 		markdownPath: cached.markdownPath,
 		segmentsPath: cached.segmentsPath,
-		previewMaxChars: maxChars,
-		text: truncated ? text.slice(0, maxChars) : text,
-		textLength: text.length,
-		textTruncated: truncated,
+		previewMaxTokens: maxTokens,
+		text: preview,
+		textTokens: estimateTokens(text),
+		textTruncated: preview.length < text.length,
 		warnings: [],
 	};
 }
@@ -615,11 +647,11 @@ export async function readYouTubeTranscript(
 		};
 	}
 
-	const maxChars = boundedInteger(
-		options.maxChars,
-		DEFAULT_MAX_CHARS,
-		1_000,
-		MAX_MAX_CHARS,
+	const maxTokens = boundedInteger(
+		options.maxTokens,
+		DEFAULT_MAX_TOKENS,
+		MIN_MAX_TOKENS,
+		MAX_MAX_TOKENS,
 	);
 	const timestampInterval = boundedInteger(
 		options.timestampInterval,
@@ -648,7 +680,7 @@ export async function readYouTubeTranscript(
 	const outputDir = join(cacheRoot, cacheKey);
 	if (!options.refresh) {
 		const cached = await readCache(outputDir);
-		if (cached) return buildResult(cached, true, maxChars, timeoutSeconds);
+		if (cached) return buildResult(cached, true, maxTokens, timeoutSeconds);
 	}
 	const tracks = [...(await client.list(videoId))];
 	const source = chooseTrack(tracks, languages, kind);
@@ -715,13 +747,13 @@ export async function readYouTubeTranscript(
 			await publishCache(stagedDir, outputDir, cacheRoot, replace);
 		} catch (error) {
 			const winner = await readCache(outputDir);
-			if (winner) return buildResult(winner, true, maxChars, timeoutSeconds);
+			if (winner) return buildResult(winner, true, maxTokens, timeoutSeconds);
 			throw error;
 		}
 		const cached = await readCache(outputDir);
 		if (!cached)
 			throw new Error("transcript completed without a readable cache entry");
-		return buildResult(cached, false, maxChars, timeoutSeconds);
+		return buildResult(cached, false, maxTokens, timeoutSeconds);
 	} finally {
 		await rm(stagedDir, { recursive: true, force: true });
 	}
