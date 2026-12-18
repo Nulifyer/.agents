@@ -3,6 +3,7 @@ import type { Overlay, Provenance } from "../../skills/sql-schema-explorer/scrip
 import { Catalog, checkOverlay } from "../../skills/sql-schema-explorer/scripts/lib/overlay.ts";
 import { resolve } from "../../skills/sql-schema-explorer/scripts/lib/resolve.ts";
 import { typeFamily } from "../../skills/sql-schema-explorer/scripts/lib/type-family.ts";
+import { estimateTokens } from "../../lib/tokens.ts";
 import { buildReview, drift, renameCandidates, STDOUT_BUDGET } from "../../skills/sql-schema-explorer/scripts/lib/review.ts";
 import { boundaryErrors, extractPayload, htmlErrors, integrityErrors, verify } from "../../skills/sql-schema-explorer/scripts/lib/verify.ts";
 import { fingerprint } from "../../skills/sql-schema-explorer/scripts/lib/fingerprint.ts";
@@ -166,7 +167,8 @@ describe("review", () => {
     const check = checkOverlay(new Catalog(s), o);
     const analysis = stub.analyze(s, { ignore: new Set() });
     const rev = buildReview({ mode: "fresh", schema: s, previous: null, overlay: o, analysis, check, resolved: resolve(s, o, analysis, generated, check, stub), reviewPath: "X/review.md" });
-    expect(rev.stdout.length).toBeLessThanOrEqual(STDOUT_BUDGET + 200);
+    expect(estimateTokens(rev.stdout)).toBeLessThanOrEqual(STDOUT_BUDGET);
+    expect(estimateTokens(rev.stdout)).toBeGreaterThan(STDOUT_BUDGET - 100);
     expect(rev.stdout).toMatch(/\+\d+ more items \(\d+ lines\) in X\/review.md/);
     expect(rev.full.length).toBeGreaterThan(rev.stdout.length);
     expect(rev.count).toBe(400);

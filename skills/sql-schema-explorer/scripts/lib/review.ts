@@ -1,4 +1,5 @@
 // Review sheet: the only thing the model must read. Every listed item counts toward STATUS.
+import { estimateTokens } from "../../../../lib/tokens.ts";
 import type { Analysis, Overlay, Payload, Schema, TableKey } from "./types.ts";
 import { CATCH_ALL_RULE, Catalog, type Check, globMatch, type RefreshResult } from "./overlay.ts";
 import type { Resolved } from "./resolve.ts";
@@ -32,7 +33,8 @@ export interface Review { count: number; full: string; stdout: string }
 interface Line { text: string; items: number }
 interface Section { title: string; lines: Line[] }
 
-export const STDOUT_BUDGET = 12000;
+/** What the review prints to stdout, in estimated tokens. The rest stays in the review file. */
+export const STDOUT_BUDGET = 3000;
 export const REMOVED_CAP = 30;
 
 const one = (text: string): Line => ({ text, items: 1 });
@@ -202,14 +204,16 @@ export function buildReview(input: ReviewInput): Review {
   const full = `${[header, ...notes, ...all.flatMap((s) => [`## ${s.title}`, ...s.lines.map((l) => l.text)])].join("\n")}\n`;
 
   const out: string[] = [header, ...notes];
-  let used = out.join("\n").length;
+  let used = estimateTokens(out.join("\n"));
   let hiddenItems = 0, hiddenLines = 0, overflow = false;
+  const pointerCost = estimateTokens(`\n+99999 more items (99999 lines) in ${input.reviewPath}`);
   for (const s of all) {
     const head = `## ${s.title}`;
     let headed = false;
     for (const line of s.lines) {
-      const cost = line.text.length + 1 + (headed ? 0 : head.length + 1);
-      if (overflow || used + cost > STDOUT_BUDGET) { overflow = true; hiddenLines++; hiddenItems += line.items; continue; }
+      const cost = estimateTokens(`\n${line.text}`) + (headed ? 0 : estimateTokens(`\n${head}`));
+      // The pointer to the rest is reserved, so it fits too.
+      if (overflow || used + cost + pointerCost > STDOUT_BUDGET) { overflow = true; hiddenLines++; hiddenItems += line.items; continue; }
       if (!headed) { out.push(head); headed = true; }
       out.push(line.text);
       used += cost;

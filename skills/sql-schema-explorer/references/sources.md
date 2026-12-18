@@ -66,7 +66,7 @@ The scanner reads text only; it compiles and runs nothing. A relationship counts
 
 - Names without an explicit mapping are matched by convention: `OrderLine` to `order_lines` or `tblOrderLine`, `customerId` to `customer_id`. A name that fits two tables is left out.
 - Not read: names built at run time, relationships that only exist in application logic, GraphQL or OpenAPI schemas, and ORMs outside this list. Their reference-like columns appear as `open` leads in the review sheet.
-- Skipped: `.git .svn node_modules bin obj dist build target vendor .vs .idea .gradle .next .nuxt .venv venv site-packages __pycache__ coverage wwwroot/lib`, NuGet `packages` folders, `*.min.*`, other XML, files over 1 MB, and binary or undecodable files (UTF-8 and UTF-16 with BOM are decoded). Never opened: `*.config`, `appsettings*.json`, `.env*`, key and certificate files, and names containing `secret`, `credential`, or `connectionstring`.
+- Skipped: `.git .svn node_modules bin obj dist build target vendor .vs .idea .gradle .next .nuxt .venv venv site-packages __pycache__ coverage wwwroot/lib`, NuGet `packages` folders, `*.min.*`, other XML, and binary or undecodable files (UTF-8 and UTF-16 with BOM are decoded). Never opened: `*.config`, `appsettings*.json`, `.env*`, key and certificate files, and names containing `secret`, `credential`, or `connectionstring`.
 - Copies count once: statements are compared after normalizing whitespace, case, and aliases. Exclude legacy copies anyway (`--code-exclude ".old/**"`) so their joins do not count as current evidence.
 - Paths and line numbers stay in the work dir (`code.json`); the page never contains them.
 

@@ -92,7 +92,18 @@ describe("walk", () => {
     expect(decode(new Uint8Array([0xef, 0xbb, 0xbf, 0x41]))).toBe("A");
     expect(decode(new Uint8Array([0x41, 0, 0x42]))).toBeNull();
   });
-  test("secret files are never opened; skipped dirs, excludes, size and extension rules; per-dir counts", () => {
+  test("a file over 1 MB is read like any other", () => {
+    const root = mkdtempSync(join(tmpdir(), "sse-walk-large-"));
+    try {
+      const text = `${"-- filler line for a large migration\n".repeat(40_000)}SELECT * FROM Orders;\n`;
+      expect(text.length).toBeGreaterThan(1_000_000);
+      writeFileSync(join(root, "big.sql"), text);
+      const r = walkCode([{ root, label: ".", exclude: [] }]);
+      expect(r.skipped).toEqual([]);
+      expect(r.files.map((f) => [f.rel, f.text.length])).toEqual([["big.sql", text.length]]);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+  test("secret files are never opened; skipped dirs, excludes and extension rules; per-dir counts", () => {
     const root = mkdtempSync(join(tmpdir(), "sse-walk-"));
     try {
       const files: Record<string, string> = {

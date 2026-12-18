@@ -1,5 +1,5 @@
-// Code tree walk: include list, skipped dirs, excludes, secret-file names, size cap, BOM decoding.
-import { type Dirent, readdirSync, readFileSync, statSync } from "node:fs";
+// Code tree walk: include list, skipped dirs, excludes, secret-file names, BOM decoding.
+import { type Dirent, readdirSync, readFileSync } from "node:fs";
 import { basename, relative, resolve as resolvePath, sep } from "node:path";
 import { Glob } from "bun";
 
@@ -14,7 +14,6 @@ const isNugetFolder = (name: string, path: string) => name.toLowerCase() === "pa
 /** XML that holds SQL or table mappings. Other XML is not code. */
 const MAPPING_XML = /<(?:mapper|sqlMap|hibernate-mapping)\b/;
 const SKIP_PATHS = ["wwwroot/lib"];
-const MAX_BYTES = 1_000_000;
 
 /** File names that may hold secrets or connection strings. Never opened. */
 export function isSecretName(name: string): boolean {
@@ -72,10 +71,9 @@ export function walkCode(sources: WalkSource[], read: (abs: string) => Uint8Arra
       if (!CODE_EXTENSIONS.includes(ext) || isSecretName(name) || /\.min\.\w+$/i.test(name)) continue;
       if (excluded(rel, patterns)) continue;
       const abs = `${root}${sep}${parts.join(sep)}`;
-      let size = 0;
-      try { size = statSync(abs).size; } catch { skipped.push({ path: abs, reason: "unreadable" }); continue; }
-      if (size > MAX_BYTES) { skipped.push({ path: abs, reason: "larger than 1 MB" }); continue; }
-      let text = decode(read(abs));
+      let bytes: Uint8Array;
+      try { bytes = read(abs); } catch { skipped.push({ path: abs, reason: "unreadable" }); continue; }
+      let text = decode(bytes);
       if (text === null) { skipped.push({ path: abs, reason: "binary or unknown encoding" }); continue; }
       if (ext === ".xml" && !MAPPING_XML.test(text)) continue;
       if (ext === ".ipynb") text = notebookSource(text);
