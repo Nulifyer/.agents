@@ -11,7 +11,7 @@ Codex, GitHub Copilot, and OpenCode. Each skill lives in `skills/<name>/`, with 
 | [binary-peek](skills/binary-peek/SKILL.md) | List a binary's header, sections, symbols, imports, exports, strings and archive members. |
 | [caveman](skills/caveman/SKILL.md) | Use a compressed writing style when explicitly requested. |
 | [clear-technical-writing](skills/clear-technical-writing/SKILL.md) | Make technical explanations and instructions easy to follow. |
-| [code-symbol-search](skills/code-symbol-search/SKILL.md) | Outline source code and find declarations and their line ranges with Tree-sitter. |
+| [code-symbol-search](skills/code-symbol-search/SKILL.md) | Outline source code, list its types or functions, and find declarations and their line ranges with Tree-sitter. |
 | [codebase-design](skills/codebase-design/SKILL.md) | Decide behavior ownership, module boundaries, interfaces, and testability. |
 | [dotnet](skills/dotnet/SKILL.md) | Design, implement, refactor, and review C#/.NET code with clear ownership and configuration. |
 | [evidence-discipline](skills/evidence-discipline/SKILL.md) | Keep findings and completion claims grounded in evidence. |
@@ -19,7 +19,7 @@ Codex, GitHub Copilot, and OpenCode. Each skill lives in `skills/<name>/`, with 
 | [git](skills/git/SKILL.md) | Prepare commits and manage pull requests. |
 | [guget](skills/guget/SKILL.md) | Inspect, add, upgrade, and remove NuGet, npm, Go, Cargo, Python, and Maven dependencies with guget. |
 | [oracle-lab](skills/oracle-lab/SKILL.md) | Establish undocumented behavior through repeatable experiments. |
-| [powershell](skills/powershell/SKILL.md) | Write PowerShell commands that parse and report failures. |
+| [powershell](skills/powershell/SKILL.md) | Write and run PowerShell commands and scripts that parse and report failures. |
 | [project-continuity](skills/project-continuity/SKILL.md) | Keep, clean up, and resume project records, task ledgers, and an upkeep table of pinned versions. |
 | [project-inception](skills/project-inception/SKILL.md) | Agree on a new project's goals, scope, architecture, and completion criteria. |
 | [repo-docs](skills/repo-docs/SKILL.md) | Write and place repository documentation: README, docs/, CONTRIBUTING, AGENTS.md, or a changelog. |
@@ -28,31 +28,15 @@ Codex, GitHub Copilot, and OpenCode. Each skill lives in `skills/<name>/`, with 
 | [schema-peek](skills/schema-peek/SKILL.md) | List the fields, types, operations, tables and keys of data files, API contracts and databases without printing values. |
 | [skill-authoring](skills/skill-authoring/SKILL.md) | Create, revise, and validate agent skills. |
 | [sql-schema-explorer](skills/sql-schema-explorer/SKILL.md) | Build a self-contained HTML explorer of a SQL Server, PostgreSQL, MySQL, MariaDB, or SQLite schema. |
-| [sqlgo](skills/sqlgo/SKILL.md) | Run and export SQL queries with sqlgo. |
+| [sqlgo](skills/sqlgo/SKILL.md) | Run SQL queries and export their results, on databases and local SQLite, CSV, TSV, and JSONL files, with sqlgo. |
 | [stale-code-cleanup](skills/stale-code-cleanup/SKILL.md) | Remove superseded implementations and task-created disk usage. |
 | [subagent-handoff](skills/subagent-handoff/SKILL.md) | Define delegated tasks and integrate agent results. |
-| [to-markdown](skills/to-markdown/SKILL.md) | Read local documents, saved web pages, email, scans, and recordings as compact Markdown. |
+| [to-markdown](skills/to-markdown/SKILL.md) | Read local PDFs, Office and OpenDocument files, saved web pages, email, scans, and recordings as compact Markdown. |
 | [unslop](skills/unslop/SKILL.md) | Remove formulaic AI writing and use concrete language. |
 | [worker-supervision](skills/worker-supervision/SKILL.md) | Review ongoing agent work, resolve authorized feedback, and verify follow-through. |
 | [workflow-miner](skills/workflow-miner/SKILL.md) | Find reusable improvements in completed work and repeated corrections. |
 | [youtube-transcript](skills/youtube-transcript/SKILL.md) | Retrieve, search, and summarize public YouTube captions. |
 | [zig](skills/zig/SKILL.md) | Develop and debug Zig systems code. |
-
-## Development workflows
-
-`worker-supervision` reviews an active implementation stream, resolves authorized
-feedback with its worker, and checks follow-through without becoming another
-code owner. It uses available harness capabilities or supplied transcripts and
-repository evidence.
-
-`oracle-lab` defines repeatable black-box and differential experiments against a
-reference system. `reverse-engineering` owns artifact analysis and routes
-source-informed reconstruction through subsystem ownership and consumer
-validation. Its [analysis tools](skills/reverse-engineering/references/tools.md)
-export Ghidra code and instructions, search functions/strings, navigate calls
-and references, check PE/PDB identity, and recover embedded source-map files.
-Its optional case utility checks evidence identity and stale inputs. Clean-room
-methods are a separate study branch, used when requested.
 
 ## Setup
 
@@ -66,6 +50,10 @@ methods are a separate study branch, used when requested.
 
    Alternatively, use **Code > Download ZIP** on the repository page and extract
    its contents into `~/.agents`.
+
+   Codex, GitHub Copilot, and OpenCode read personal skills from
+   `~/.agents/skills`. Claude Code reads `~/.claude/skills`, so link the folder
+   there: `ln -s ~/.agents/skills ~/.claude/skills`.
 3. Run setup from that directory:
 
    ```bash
@@ -73,13 +61,17 @@ methods are a separate study branch, used when requested.
    ```
 
 Setup installs every locked package once at the repository root, without
-install scripts, then checks each skill that has code. `code-symbol-search` checks
-its Tree-sitter grammars and queries and notes a missing ripgrep. `youtube-transcript` checks
-its caption client. `schema-peek` checks Bun's SQL and YAML support.
-`to-markdown` checks MuPDF and tesseract.js, both WebAssembly packages, on
-a PDF with text and OCR. No global Tree-sitter
-installation or WASM compiler is needed. First installation needs network
-access.
+install scripts, then checks each skill that has code:
+
+- `code-symbol-search` checks its Tree-sitter grammars and queries, and notes
+  a missing ripgrep.
+- `schema-peek` checks Bun's SQL and YAML support.
+- `to-markdown` checks MuPDF and tesseract.js, both WebAssembly packages, on a
+  PDF with text and OCR.
+- `youtube-transcript` checks its caption client.
+
+No global Tree-sitter installation or WASM compiler is needed. First
+installation needs network access.
 
 Reading audio and video with to-markdown is optional. It needs `ffmpeg` and
 `whisper-cli` from whisper.cpp on PATH, and a speech model that
@@ -90,8 +82,8 @@ Skills with code resolve their packages from the root `node_modules`, so keep
 them inside this repository.
 
 Other skills declare runtime and system-tool requirements in their `SKILL.md`
-and references. The reverse-engineering CLI needs Ghidra,
-Java or LLVM only for the native-analysis commands that use them. Read its
+and references. The reverse-engineering CLI needs Ghidra, Java or LLVM only
+for the native-analysis commands that use them. Read its
 [tool requirements](skills/reverse-engineering/references/tools.md) before use.
 The root setup script does not install these tools.
 
@@ -101,11 +93,19 @@ script also works when invoked from another directory.
 
 ## Development
 
-The root `package.json` and `bun.lock` hold every skill's packages and the
-shared development tools. `lib/` holds code that several skills import, such
-as the token counter in `lib/tokens.ts`. `tsconfig.json` and `biome.json`
-configure the collection-wide type and lint checks. Each skill's tests live in
-`tests/<name>/`. After setup, run all code checks from the repository root:
+[AGENTS.md](AGENTS.md) holds the rules a change must follow. The layout is:
+
+| Path | Holds |
+| --- | --- |
+| `skills/<name>/` | One skill: `SKILL.md`, `agents/openai.yaml`, and optional `references/` and `scripts/` |
+| `skills/<name>/scripts/check-setup.ts` | The check that `bun run setup` runs for a skill that needs a package, a host tool, or a downloaded file |
+| `tests/<name>/` | The skill's tests, with fixtures in `tests/<name>/fixtures/` |
+| `lib/`, `tests/lib/` | Code that several skills import (token counts, ZIP and XML readers) and its tests |
+| `package.json`, `bun.lock` | Every skill's packages and the development tools, pinned to exact versions |
+| `.agents/UPKEEP.md` | Pinned versions that no package tool reports, such as the speech models |
+
+After setup, run the type check, the lint, and every test from the repository
+root:
 
 ```bash
 bun run check
@@ -115,4 +115,24 @@ bun run check
 does not run it. Its [README](tests/project-continuity/behavior/README.md)
 says when and how to run it.
 
-Use [skill-authoring](skills/skill-authoring/SKILL.md) when adding or changing a skill.
+Skill scripts bound what they print in estimated tokens.
+`bun lib/tokens.ts FILE...` prints a file's estimate, and `--exact` asks
+Anthropic's token-counting endpoint. The
+[calibration README](tests/lib/tokens-calibration/README.md) says how the
+estimate was fitted and when to fit it again.
+
+Use [skill-authoring](skills/skill-authoring/SKILL.md) when adding or changing
+a skill. Its script reports what a skill costs to load, before and after a
+change:
+
+```bash
+bun skills/skill-authoring/scripts/skill-tokens.ts skills/<name> --expect occasional --base HEAD
+```
+
+To update dependencies, list what is behind, then check each row of
+`.agents/UPKEEP.md`:
+
+```bash
+guget list --project . --outdated
+guget list --project . --vulnerable
+```
