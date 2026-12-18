@@ -1,0 +1,4 @@
+interface:
+  display_name: "Zig"
+  short_description: "Design, debug, and optimize Zig systems code"
+  default_prompt: "Use $zig to design or debug this Zig code."

@@ -1,5 +1,5 @@
 ---
-name: zig-systems-development
+name: zig
 description: Use when designing, implementing, reviewing, debugging, or optimizing Zig systems code, especially allocators, ABI or FFI boundaries, low-level memory, concurrency, SIMD, or hardware acceleration. Do not use for merely reading Zig code when no engineering judgment is needed.
 ---
 
