@@ -213,7 +213,9 @@ async function shapeDirectory(
   const scan = scanFolder(directoryPath, patterns);
   const candidatePaths = [...new Set(scan.paths)].sort();
   const isConfig = (path: string) => CONFIG_LANGUAGES.has(detectLanguage(path, "")?.id ?? "");
-  const listConfigByPath = options.glob === undefined && options.match === undefined && options.symbol === undefined;
+  // A kind filter outlines config files too, so that -k key lists their keys and other kinds leave them out.
+  const listConfigByPath = options.glob === undefined && options.match === undefined && options.symbol === undefined &&
+    options.kinds === undefined;
   const files: ShapeResult[] = [];
   const notes: string[] = [];
   const maxOutput = outputTokens(options);
@@ -308,6 +310,7 @@ async function shapeDirectory(
           match: options.match,
           docs: options.docs,
           params: options.params,
+          kinds: options.kinds,
           depth: options.depth ?? 2,
           inFolder: true,
           timeBudgetMs: Math.max(1, Math.min(FILE_TIME_BUDGET_MS, deadline - Date.now())),
@@ -393,7 +396,7 @@ async function shapeDirectory(
   // With nothing found because the output or time budget ran out, [more] or the time note says so, and [none] or
   // [no match] would be wrong. A symbol search can list files for their parse errors alone, so it says [no match]
   // after them.
-  const empty = outputLimited || timeSkipped > 0 ? "" : options.symbol ? (shownCount === 0 ? "\n[no match]" : "") : body ? "" : "\n[none]";
+  const empty = outputLimited || timeSkipped > 0 ? "" : options.symbol || options.kinds ? (shownCount === 0 ? "\n[no match]" : "") : body ? "" : "\n[none]";
   const limit = outputLimited ? "\n[more]" : "";
   const incomplete = parseLimited || parseErrors > 0 ? "\n[incomplete]" : "";
   return {

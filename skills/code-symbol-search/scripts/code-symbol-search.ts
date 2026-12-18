@@ -4,12 +4,13 @@ import { open, stat } from "node:fs/promises";
 import { basename, extname, resolve } from "node:path";
 import { shapeBytes, UnshapableFileError } from "./lib/file.ts";
 import { detectLanguage } from "./lib/languages.ts";
-import { DEFAULT_OUTPUT_TOKENS, MAX_OUTPUT_TOKENS, MIN_OUTPUT_TOKENS } from "./lib/outline.ts";
+import { DEFAULT_OUTPUT_TOKENS, MAX_OUTPUT_TOKENS, MIN_OUTPUT_TOKENS, parseKinds, SHAPE_KINDS } from "./lib/outline.ts";
 import { shapeTarget, type ShapeTargetOptions } from "./lib/target.ts";
 
-const USAGE = `Usage: code-symbol-search <file|folder> [glob] [-m <regex> | -s <name> | -l <line>] [--docs] [-p] [-o <tokens>]
+const USAGE = `Usage: code-symbol-search <file|folder> [glob] [-m <regex> | -s <name> | -l <line>] [-k <kinds>] [--docs] [-p] [-o <tokens>]
        code-symbol-search - <name.ext> [options]   (source on stdin)
 -m regex owners (needs ripgrep), -s one declaration by name, -l the declaration enclosing a line,
+-k only these kinds in an outline or for -s, such as fn,type (kinds: ${SHAPE_KINDS.join(" ")}),
 --docs first doc-comment sentence, -p parameter names, -o output budget in estimated tokens (default ${DEFAULT_OUTPUT_TOKENS}).`;
 
 export const RIPGREP_HINT = "-m needs ripgrep (rg): install the ripgrep package, for example `pacman -S ripgrep`, `apt install ripgrep` or `brew install ripgrep`";
@@ -37,6 +38,7 @@ function parseArgs(args: string[]): Cli | undefined {
     else if (argument === "-s") options.symbol = value();
     else if (argument === "-l") options.line = integer(value(), "-l", 1, Number.MAX_SAFE_INTEGER);
     else if (argument === "-o") options.maxOutput = integer(value(), "-o", MIN_OUTPUT_TOKENS, MAX_OUTPUT_TOKENS);
+    else if (argument === "-k") options.kinds = parseKinds(value());
     else if (argument === "--docs") options.docs = true;
     else if (argument === "-p") options.params = true;
     else if (argument !== "-" && argument.startsWith("-")) throw new Error(`Unknown option ${argument}\n${USAGE}`);
@@ -48,6 +50,9 @@ function parseArgs(args: string[]): Cli | undefined {
   if (path === "-" && !second) throw new Error("stdin needs a filename for language detection, such as - main.ts");
   const focus = Number(options.symbol !== undefined) + Number(options.line !== undefined) + Number(options.match !== undefined);
   if (focus > 1) throw new Error("Use only one of -m, -s, or -l");
+  if (options.kinds && (options.match !== undefined || options.line !== undefined)) {
+    throw new Error("-k filters an outline or -s. Drop -k, or drop -m or -l");
+  }
   return { ...options, path, glob: second };
 }
 
@@ -119,9 +124,9 @@ export async function main(args = process.argv.slice(2)): Promise<string> {
     const name = options.glob as string;
     const bytes = Buffer.from(await Bun.stdin.arrayBuffer());
     if (!detectLanguage(name, bytes.subarray(0, 4096).toString("utf8"))) throw new Error(`${name}: ${pointerFor(name, bytes)}`);
-    const { symbol, line, match, maxOutput, docs, params } = options;
+    const { symbol, line, match, maxOutput, docs, params, kinds } = options;
     try {
-      return (await shapeBytes(name, bytes, { symbol, line, match, maxOutput, docs, params })).text;
+      return (await shapeBytes(name, bytes, { symbol, line, match, maxOutput, docs, params, kinds })).text;
     } catch (error) {
       throw error instanceof UnshapableFileError ? new Error(`${name}: ${unshapablePointer(error.reason)}`) : error;
     }

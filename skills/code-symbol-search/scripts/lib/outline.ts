@@ -38,6 +38,23 @@ type SymbolKind =
 
 export type ShapeKind = "elem" | "fn" | "impl" | "key" | "mod" | "prop" | "sec" | "sel" | "type" | "var";
 
+export const SHAPE_KINDS: readonly ShapeKind[] = ["elem", "fn", "impl", "key", "mod", "prop", "sec", "sel", "type", "var"];
+
+/** Reads a comma-separated list of the kinds an outline prints, such as "fn,type". */
+export function parseKinds(value: string): Set<ShapeKind> {
+  const kinds = new Set<ShapeKind>();
+  for (const name of value.split(",").map((part) => part.trim().toLowerCase()).filter(Boolean)) {
+    if (!(SHAPE_KINDS as readonly string[]).includes(name)) {
+      throw new Error(
+        `-k: unknown kind "${name}". Use the kinds an outline prints: ${SHAPE_KINDS.join(", ")}. type covers classes, structs, enums, interfaces and traits; fn covers methods, constructors and macros`,
+      );
+    }
+    kinds.add(name as ShapeKind);
+  }
+  if (kinds.size === 0) throw new Error(`-k needs a kind: ${SHAPE_KINDS.join(", ")}`);
+  return kinds;
+}
+
 const SHAPE_KIND: Record<SymbolKind, ShapeKind> = {
   class: "type",
   constant: "var",
@@ -128,6 +145,11 @@ export type ShapeOptions = {
   maxOutput?: number;
   docs?: boolean;
   params?: boolean;
+  /**
+   * Only declarations of these kinds. An outline keeps a declaration of another kind when one of these is nested in
+   * it, as context. With symbol, only a declaration of one of these kinds matches the name.
+   */
+  kinds?: ReadonlySet<ShapeKind>;
   /** Set by folder scans: each file starts with its relative path instead of its language. */
   inFolder?: boolean;
   /**
@@ -1757,6 +1779,15 @@ function hiddenMembers(symbol: IndexedSymbol): IndexedSymbol[] {
   return SHAPE_KIND[symbol.kind] === "fn" ? symbol.children.filter(isPropTree) : [];
 }
 
+/** Copies of the declarations of the given kinds, each under the declarations that enclose it. */
+function keepKinds(symbols: IndexedSymbol[], kinds: ReadonlySet<ShapeKind>): IndexedSymbol[] {
+  return symbols.flatMap((symbol): IndexedSymbol[] => {
+    const hidden = hiddenMembers(symbol);
+    const children = keepKinds(symbol.children.filter((child) => !hidden.includes(child)), kinds);
+    return kinds.has(SHAPE_KIND[symbol.kind]) || children.length ? [{ ...symbol, children }] : [];
+  });
+}
+
 function formatSymbols(
   roots: IndexedSymbol[],
   depth: number,
@@ -1974,7 +2005,9 @@ export async function shapeSource(
       let selectedRoots = roots;
       let focus: string | undefined;
       if (options.symbol) {
-        const matches = flat.filter((symbol) => symbol.name === options.symbol);
+        const matches = flat.filter((symbol) =>
+          symbol.name === options.symbol && (!options.kinds || options.kinds.has(SHAPE_KIND[symbol.kind]))
+        );
         const matchSet = new Set(matches);
         selectedRoots = matches.filter((symbol) =>
           findPath(roots, symbol)
@@ -1991,6 +2024,8 @@ export async function shapeSource(
         focus = target ? findPath(roots, target).map((symbol) => symbol.name).join(" > ") : `line ${options.line}`;
       }
 
+      if (options.kinds && !options.symbol && options.line === undefined) selectedRoots = keepKinds(roots, options.kinds);
+
       const narrowed = options.symbol !== undefined || options.line !== undefined;
       const errors = parseErrors ? ` errors=${parseErrors}` : "";
       const header = options.inFolder
@@ -2000,7 +2035,13 @@ export async function shapeSource(
           : `${spec.id} ${lineCount}L${errors}`;
       const focusLine = options.line !== undefined && focus?.includes(" > ") ? `${header ? "\n" : ""}@ ${focus}` : "";
       // A folder scan says [no match] once for all its files; a file listed there for its errors needs no line of its own.
-      const noMatches = selectedRoots.length === 0 && !options.inFolder ? `${header || focusLine ? "\n" : ""}[no match]` : "";
+      // A kind filter that leaves nothing names the kinds the file does have.
+      const present = options.kinds && !options.symbol
+        ? SHAPE_KINDS.filter((kind) => flat.some((symbol) => SHAPE_KIND[symbol.kind] === kind))
+        : [];
+      const noMatches = selectedRoots.length === 0 && !options.inFolder
+        ? `${header || focusLine ? "\n" : ""}[no match]${present.length ? ` kinds here: ${present.join(", ")}` : ""}`
+        : "";
       const queryLimited = query.didExceedMatchLimit() || queryTimedOut;
       // A folder scan prints one [incomplete] for all its files; each file's header still counts its errors.
       const fixedSuffix = queryLimited || (parseErrors > 0 && !options.inFolder) ? "\n[incomplete]" : "";

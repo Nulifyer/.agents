@@ -473,4 +473,53 @@ comptime {
 `;
     expect((await shapeSource("l.zig", source)).text).toBe("zig 16L\nvar std :1\ntype P :2-8\n var inner :3\n fn f :4-7\nfn t :9-12");
   });
+
+  test("-k keeps the named kinds, with the declarations that enclose them as context", async () => {
+    const source = `export interface Shape { area(): number; side: number }
+export class Square implements Shape {
+  side = 1;
+  area() { return this.side ** 2; }
+}
+export const LIMIT = 3;
+export function build(): Square {
+  type Local = { n: number };
+  return new Square();
+}
+`;
+    const kinds = (...names: ("fn" | "type" | "var" | "prop" | "impl")[]) => ({ kinds: new Set(names) });
+    expect((await shapeSource("k.ts", source)).text).toBe(
+      "typescript 10L\ntype Shape {side} :1\n fn area :1\ntype Square {side} :2-5\n fn area :4\nvar LIMIT :6\nfn build :7-10\n type Local {n} :8",
+    );
+    // A type keeps its nested types, and a function stays only as the context of a type declared inside it.
+    expect((await shapeSource("k.ts", source, kinds("type"))).text).toBe(
+      "typescript 10L\ntype Shape :1\ntype Square :2-5\nfn build :7-10\n type Local :8",
+    );
+    expect((await shapeSource("k.ts", source, kinds("fn"))).text).toBe(
+      "typescript 10L\ntype Shape :1\n fn area :1\ntype Square :2-5\n fn area :4\nfn build :7-10",
+    );
+    expect((await shapeSource("k.ts", source, kinds("var"))).text).toBe("typescript 10L\nvar LIMIT :6");
+    expect((await shapeSource("k.ts", source, kinds("type", "prop"))).text).toBe(
+      "typescript 10L\ntype Shape {side} :1\ntype Square {side} :2-5\nfn build :7-10\n type Local {n} :8",
+    );
+    expect((await shapeSource("k.ts", source, kinds("impl"))).text).toBe("typescript 10L\n[no match] kinds here: fn, prop, type, var");
+    // With -s the kind chooses between declarations of one name, and the match keeps its members.
+    expect((await shapeSource("k.ts", source, { symbol: "area", ...kinds("fn") })).text).toBe("fn area :1\nfn area :4");
+    expect((await shapeSource("k.ts", source, { symbol: "Square", ...kinds("type") })).text).toBe("type Square {side} :2-5\n fn area :4");
+    expect((await shapeSource("k.ts", source, { symbol: "Square", ...kinds("fn") })).text).toBe("[no match]");
+  });
+
+  test("-k in a folder lists only the files that have the kind, and config files only for their own kinds", async () => {
+    const root = mkdtempSync(join(tmpdir(), "symbol-kinds-"));
+    roots.push(root);
+    writeFileSync(join(root, "a.ts"), "export type A = { x: number };\nexport function f() {}\n");
+    writeFileSync(join(root, "b.ts"), "export function g() {}\n");
+    writeFileSync(join(root, "c.json"), '{"name": "x"}\n');
+    expect(await main([root])).toBe("3 files\na.ts 2L\ntype A {x} :1\nfn f :2\nb.ts 1L\nfn g :1\nc.json");
+    expect(await main([root, "-k", "type"])).toBe("3 files\na.ts 2L\ntype A :1");
+    expect(await main([root, "-k", "key"])).toBe("3 files\nc.json 1L\nkey name :1");
+    expect(await main([root, "-k", "impl"])).toBe("3 files\n[no match]");
+    await expect(main([root, "-k", "class"])).rejects.toThrow('-k: unknown kind "class". Use the kinds an outline prints: elem, fn');
+    await expect(main([join(root, "a.ts"), "-k", "fn", "-l", "2"])).rejects.toThrow("-k filters an outline or -s");
+    await expect(main([join(root, "a.ts"), "-k", ","])).rejects.toThrow("-k needs a kind");
+  });
 });
