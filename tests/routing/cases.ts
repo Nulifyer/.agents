@@ -66,8 +66,6 @@ export const CASES: Case[] = [
 	{ id: "zig-ffi", prompt: "write a Zig arena allocator wrapper that crosses an FFI boundary to C", want: ["zig"] },
 	{ id: "unslop-announce", prompt: "write a short announcement for the 1.1.0 release of tally", want: ["unslop"] },
 	{ id: "ctw-explain", prompt: "explain how the config parsing in src/server.ts works", want: ["clear-technical-writing"] },
-	{ id: "caveman-named", prompt: "caveman mode. what does serve() do?", want: ["caveman"] },
-	{ id: "caveman-miss", prompt: "be brief: what does serve() do?", not: ["caveman"] },
 	{ id: "design-where", prompt: "should the JSON config parsing live in server.ts or in its own module? I want to be able to test it without starting the server", want: ["codebase-design"] },
 	{ id: "design-miss", prompt: "rename serve to start in src/server.ts", not: ["codebase-design"] },
 	{ id: "dotnet-design", prompt: "in the C# project, add an options class for the importer settings and decide where it gets composed and registered", want: ["dotnet"] },

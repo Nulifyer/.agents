@@ -1,4 +1,0 @@
-interface:
-  display_name: "Caveman"
-  short_description: "Compressed writing style, on request only"
-  default_prompt: "Use $caveman to answer in compressed caveman style."

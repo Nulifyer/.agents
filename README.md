@@ -9,7 +9,6 @@ Codex, GitHub Copilot, and OpenCode. Each skill lives in `skills/<name>/`, with 
 | Skill | Summary |
 | --- | --- |
 | [binary-peek](skills/binary-peek/SKILL.md) | List a binary's header, sections, symbols, imports, exports, strings and archive members. |
-| [caveman](skills/caveman/SKILL.md) | Use a compressed writing style when explicitly requested. |
 | [clear-technical-writing](skills/clear-technical-writing/SKILL.md) | Make technical explanations and instructions easy to follow. |
 | [code-symbol-search](skills/code-symbol-search/SKILL.md) | Outline source code, list its types or functions, and find declarations and their line ranges with Tree-sitter. |
 | [codebase-design](skills/codebase-design/SKILL.md) | Decide behavior ownership, module boundaries, interfaces, and testability. |
