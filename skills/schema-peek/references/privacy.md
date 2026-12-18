@@ -26,7 +26,7 @@ Record and cell values, examples, enum literals, defaults, check expressions, st
 
 ## Database credentials
 
-Pass a server URL with `--url-env VAR` so the password stays out of the command line and the model context. A URL with a password given as an argument is refused before anything runs. Errors replace the URL, user and password with `<redacted>`. With sqlgo installed, `--conn NAME` uses a saved connection instead. Each run sends one catalog query and never selects rows.
+Pass a server URL with `--url-env VAR` so the password stays out of the command line and the model context. A URL with a password given as an argument is refused before anything runs. Errors replace the URL, host, user and password with `<redacted>`. With sqlgo installed, `--conn NAME` uses a saved connection instead. Each run sends one catalog query and never selects rows.
 
 ## Working on protected data
 

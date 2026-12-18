@@ -7,8 +7,8 @@ export const SQLITE_EXTENSIONS = [".sqlite", ".sqlite3", ".db"];
 
 type Engine = "postgres" | "mysql" | "mssql" | "sqlite";
 
-/** A database to read: a local SQLite file, a server URL, or a saved sqlgo connection. */
-export type DatabaseTarget = { file: string } | { url: string } | { conn: string };
+/** A database to read: a local SQLite file, a server URL (with the environment variable that held it), or a saved sqlgo connection. */
+export type DatabaseTarget = { file: string } | { url: string; env?: string } | { conn: string };
 
 /** One catalog row per column, the same shape for every server engine. */
 type CatalogRow = { schema_name: string; table_name: string; kind: string; column_name: string; data_type: string; not_null: unknown; pk: unknown; fk: unknown };
@@ -145,11 +145,12 @@ function splitPassword(url: string): { url: URL; password: string } {
   return { url: parsed, password };
 }
 
-/** Secrets to strip from messages: the URL with and without its password, the password, and the user. */
+/** Secrets to strip from messages: the URL with and without its password, the password, the user, and the host. */
 function urlSecrets(url: string): string[] {
   const secrets = [url];
   try {
     const parsed = new URL(url);
+    if (parsed.hostname) secrets.push(parsed.hostname);
     if (parsed.password) secrets.push(parsed.password, decodeURIComponent(parsed.password));
     for (const value of queryValues(parsed, PASSWORD_QUERY_KEYS)) secrets.push(value, encodeURIComponent(value));
     if (parsed.username) secrets.push(...userSecrets(decodeURIComponent(parsed.username)), parsed.username);
@@ -252,6 +253,23 @@ async function serverRows(target: { url: string } | { conn: string }, table: str
   throw new Error("SQL Server needs sqlgo (github.com/Nulifyer/sqlgo) or sqlcmd (github.com/microsoft/go-sqlcmd) on PATH");
 }
 
+/** Bun SQL says only "Failed to connect"; sqlgo prefixes connection errors with "connect:". */
+function isConnectionFailure(error: unknown, message: string): boolean {
+  const code = (error as { code?: unknown } | null)?.code;
+  return (typeof code === "string" && /_CONNECTION_(?:REFUSED|TIMEOUT|CLOSED)$/.test(code)) || /Failed to connect|\bconnect: /.test(message);
+}
+
+/** What to check after a failed connection. Names the variable or saved connection, never what it holds. */
+function connectionHint(target: { url: string; env?: string } | { conn: string }): string {
+  const source =
+    "conn" in target
+      ? `the saved sqlgo connection ${target.conn} (sqlgo conns show ${target.conn})`
+      : target.env
+        ? `the URL in ${target.env}`
+        : "the URL";
+  return `Check that the server is running and reachable from this machine, and that ${source} has the right host, port, database, user and password.`;
+}
+
 const truthy = (value: unknown) => value !== null && value !== undefined && value !== "" && value !== "0" && value !== 0 && value !== false;
 
 function catalogNodes(rows: CatalogRow[]): PeekNode[] {
@@ -331,6 +349,8 @@ export async function peekDatabase(target: DatabaseTarget, tableFocus: string | 
     const message = error instanceof Error ? error.message : String(error);
     // MySQL 8 caching_sha2_password sends a full password login only over TLS.
     if (/RSA public key retrieval/.test(message)) throw new Error("Database: this MySQL login needs TLS; add ?sslmode=require to the URL");
-    throw new Error(`Database: ${redact(message, secrets)}`);
+    // The hint holds only names the caller passed, so redaction cannot blank its words.
+    const hint = isConnectionFailure(error, message) ? `\n${connectionHint(target)}` : "";
+    throw new Error(`Database: ${redact(message, secrets)}${hint}`);
   }
 }

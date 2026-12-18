@@ -242,3 +242,54 @@ process.exit(2);
     expect(stderr).not.toContain(SECRET);
   });
 });
+
+describe("connection failures", () => {
+  async function failing(args: string[], env: Record<string, string>, sqlgo?: string) {
+    const bin = await mkdtemp(join(directory, "bin-"));
+    if (sqlgo) await writeFile(join(bin, "sqlgo"), sqlgo, { mode: 0o755 });
+    const child = Bun.spawn([process.execPath, script, ...args], {
+      env: { PATH: `${bin}:${dirname(process.execPath)}`, ...env },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
+    return { stdout, stderr, code };
+  }
+
+  test("a URL that cannot connect names its variable and what to check, never the URL, host, user or password", async () => {
+    for (const scheme of ["postgres", "mysql"]) {
+      const run = await failing(["--url-env", "SHOP_DB_URL"], { SHOP_DB_URL: `${scheme}://shopuser:${SECRET}@host.invalid:5432/shop` });
+      expect(run.code).not.toBe(0);
+      expect(run.stdout).toBe("");
+      expect(run.stderr).toContain("Database: Failed to connect");
+      expect(run.stderr).toContain("reachable");
+      expect(run.stderr).toContain("the URL in SHOP_DB_URL");
+      for (const leak of [SECRET, "host.invalid", "shopuser", `${scheme}://`]) expect(run.stderr).not.toContain(leak);
+    }
+  });
+
+  test("sqlgo connection errors keep the host out and name the saved connection to check", async () => {
+    const sqlgo = `#!/usr/bin/env bun
+const args = process.argv.slice(2);
+if (args[0] === "conns") { console.log("name: shop\\ndriver: mssql\\nuser: shopuser\\npassword: ****"); process.exit(0); }
+console.error("sqlgo: connect: ping: login failed for shopuser at host.invalid");
+process.exit(2);
+`;
+    const viaUrl = await failing(["--url-env", "SHOP_DB_URL"], { SHOP_DB_URL: `sqlserver://shopuser:${SECRET}@host.invalid/shop` }, sqlgo);
+    expect(viaUrl.stderr).toContain("the URL in SHOP_DB_URL");
+    for (const leak of [SECRET, "host.invalid", "shopuser"]) expect(viaUrl.stderr).not.toContain(leak);
+    const viaConn = await failing(["--conn", "shop"], {}, sqlgo);
+    expect(viaConn.stderr).toContain("the saved sqlgo connection shop (sqlgo conns show shop)");
+    expect(viaConn.stderr).not.toContain("shopuser");
+  });
+
+  test("other database errors get no connection hint", async () => {
+    const sqlgo = `#!/usr/bin/env bun
+console.error("sqlgo: query: permission denied for table orders");
+process.exit(2);
+`;
+    const run = await failing(["--url-env", "SHOP_DB_URL"], { SHOP_DB_URL: "sqlserver://host.invalid/shop" }, sqlgo);
+    expect(run.stderr).toContain("permission denied");
+    expect(run.stderr).not.toContain("reachable");
+  });
+});

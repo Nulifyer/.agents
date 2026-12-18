@@ -73,7 +73,7 @@ function parseArgs(args: string[]): Cli | undefined {
       const url = process.env[variable];
       if (!url) throw new Error(`Environment variable ${variable} is empty or unset`);
       if (!isServerUrl(url)) throw new Error(`${variable} does not hold a postgres://, mysql://, mariadb://, or sqlserver:// URL`);
-      server = { url };
+      server = { url, env: variable };
     }
     else if (argument === "--no-header") header = false;
     else if (argument === "--names") {
