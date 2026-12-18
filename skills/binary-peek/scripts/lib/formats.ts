@@ -1,79 +1,22 @@
-// Parsers for PE, COFF, ELF, Unix/Windows archives, and WebAssembly. Every read is bounds-checked.
+// Parsers for PE (with .NET metadata), COFF, ELF, Mach-O, Unix/Windows archives, and WebAssembly. Every read is bounds-checked.
 
-export const FORMATS = ["pe", "coff", "elf", "archive", "wasm"] as const;
+import { type DotnetLines, dotnetMetadata } from "./dotnet.ts";
+import { isMacho, machoModel } from "./macho.ts";
+import { cString, hex, type Model, partial, printable, requireRange, sectionLine, type State, TruncatedError, u16, u32, u64 } from "./read.ts";
+
+export { hex, type Model, printable } from "./read.ts";
+
+export const FORMATS = ["pe", "coff", "elf", "macho", "archive", "wasm"] as const;
 export type Format = (typeof FORMATS)[number];
 
-/** What one file offers. Each list holds finished output lines; absent lists mean the view does not apply. */
-export type Model = {
-  head: string;
-  sections: string[];
-  segments?: string[];
-  symbols?: string[];
-  imports?: string[];
-  exports?: string[];
-  incomplete?: boolean;
-};
-
-/** A read past the end of the file. Parsers keep what they read before it and mark the model incomplete. */
-class TruncatedError extends Error {}
-
-function requireRange(bytes: Buffer, offset: number, size: number, label: string): void {
-  if (!Number.isSafeInteger(offset) || offset < 0 || size < 0 || offset + size > bytes.length) throw new TruncatedError(`Truncated ${label}`);
-}
-
-type State = { incomplete: boolean };
-
-/** Runs one table read. A truncated table keeps the lines read so far and marks the state incomplete. */
-function partial(state: State, read: () => void): void {
-  try {
-    read();
-  } catch (error) {
-    if (!(error instanceof TruncatedError)) throw error;
-    state.incomplete = true;
-  }
-}
-
-function u16(bytes: Buffer, offset: number, little = true): number {
-  requireRange(bytes, offset, 2, "16-bit field");
-  return little ? bytes.readUInt16LE(offset) : bytes.readUInt16BE(offset);
-}
-
-function u32(bytes: Buffer, offset: number, little = true): number {
-  requireRange(bytes, offset, 4, "32-bit field");
-  return little ? bytes.readUInt32LE(offset) : bytes.readUInt32BE(offset);
-}
-
-function u64(bytes: Buffer, offset: number, little = true): number {
-  requireRange(bytes, offset, 8, "64-bit field");
-  const value = little ? bytes.readBigUInt64LE(offset) : bytes.readBigUInt64BE(offset);
-  return value > BigInt(Number.MAX_SAFE_INTEGER) ? Number.MAX_SAFE_INTEGER : Number(value);
-}
-
-/** Printable text, control characters replaced, at most `maximum` characters. */
-export function printable(value: string, maximum = 200): string {
-  const text = [...value].map((character) => {
-    const code = character.charCodeAt(0);
-    return code < 32 || code === 127 ? " " : character;
-  }).join("").trim();
-  return text.length <= maximum ? text : `${text.slice(0, maximum - 1)}…`;
-}
-
-/** NUL-terminated string at offset, bounded by `size` and the buffer. */
-function cString(bytes: Buffer, offset: number, size = 512): string {
-  if (offset < 0 || offset >= bytes.length) return "";
-  const limit = Math.min(bytes.length, offset + size);
-  const end = bytes.indexOf(0, offset);
-  return printable(bytes.toString("utf8", offset, end < 0 || end > limit ? limit : end), size);
-}
-
-export const hex = (value: number): string => `0x${value.toString(16)}`;
+/** Choices that change which part of a file is read. `arch` picks a slice of a universal Mach-O file. */
+export type ParseOptions = { arch?: string };
 
 /** Identifies common containers and images by magic bytes, for files these parsers do not read. */
 export function identify(bytes: Buffer): string | undefined {
   const at = (offset: number, text: string) => bytes.subarray(offset, offset + text.length).toString("latin1") === text;
   const magic32 = bytes.length >= 4 ? bytes.readUInt32BE(0) : 0;
-  if ([0xfeedface, 0xfeedfacf, 0xcefaedfe, 0xcffaedfe].includes(magic32)) return "mach-o";
-  if (magic32 === 0xcafebabe) return bytes.length >= 8 && bytes.readUInt16BE(6) >= 45 ? "java class" : "mach-o universal";
+  if (magic32 === 0xcafebabe) return "java class";
   if (at(0, "PK\x03\x04") || at(0, "PK\x05\x06")) return "zip";
   if (at(0, "\x1f\x8b")) return "gzip";
   if (at(0, "\xfd7zXZ\0")) return "xz";
@@ -110,6 +53,7 @@ export function detectFormat(bytes: Buffer): Format | undefined {
   if (bytes.subarray(0, 4).toString("latin1") === "\x7fELF") return "elf";
   if (bytes.subarray(0, 4).toString("latin1") === "\0asm") return "wasm";
   if (bytes.subarray(0, 8).toString("latin1") === "!<arch>\n") return "archive";
+  if (isMacho(bytes)) return "macho";
   if (plausibleCoff(bytes)) return "coff";
   return undefined;
 }
@@ -127,10 +71,6 @@ function coffMachine(machine: number): string {
 }
 
 type CoffSection = { name: string; virtualAddress: number; virtualSize: number; rawOffset: number; rawSize: number };
-
-function sectionLine(name: string, offset: number, size: number, extra: string[] = []): string {
-  return [name || "-", ...extra, `@${hex(offset)}`, `bytes=${size}`].join(" ");
-}
 
 /** COFF symbol table, shared by PE images and object files. */
 function coffSymbols(bytes: Buffer, table: number, count: number, sections: CoffSection[], state: State): string[] {
@@ -247,21 +187,26 @@ function peModel(bytes: Buffer): Model {
     }
   });
 
+  // .NET metadata adds to the native lists: native lines come first.
   const clrTable = directory(14);
-  if (clrTable !== undefined && clrTable + 16 <= bytes.length) {
+  let managed: DotnetLines | undefined;
+  if (clrTable !== undefined && clrTable + 24 <= bytes.length) {
     const metadata = fileOffset(u32(bytes, clrTable + 8));
     const version = metadata !== undefined && metadata + 20 <= bytes.length && u32(bytes, metadata) === 0x424a5342
       ? cString(bytes, metadata + 16, Math.min(u32(bytes, metadata + 12), 64))
       : "";
     head.push(version ? `clr=${version}` : "clr");
-  }
+    partial(state, () => {
+      managed = dotnetMetadata(bytes, clrTable, fileOffset, state);
+    });
+  } else if (clrTable !== undefined) state.incomplete = true;
   const symbols = coffSymbols(bytes, u32(bytes, coff + 8), u32(bytes, coff + 12), sections, state);
   return {
-    head: head.join(" "),
+    head: [...head, ...(managed?.head ?? [])].join(" "),
     sections: sections.map((section) => sectionLine(section.name, section.rawOffset, section.rawSize, [`rva=${hex(section.virtualAddress)}`])),
-    symbols,
-    imports,
-    exports,
+    symbols: [...symbols, ...(managed?.symbols ?? [])],
+    imports: [...imports, ...(managed?.imports ?? [])],
+    exports: [...exports, ...(managed?.exports ?? [])],
     incomplete: state.incomplete,
   };
 }
@@ -465,7 +410,8 @@ function longName(names: Buffer, start: number): string {
   return printable(names.toString("utf8", start, ends.length ? Math.min(...ends) : undefined));
 }
 
-function archiveModel(bytes: Buffer): Model {
+/** `base` is the archive's offset in a containing file, added to member offsets. */
+function archiveModel(bytes: Buffer, base = 0): Model {
   const members: string[] = [];
   const symbols: string[] = [];
   const state: State = { incomplete: false };
@@ -506,7 +452,7 @@ function archiveModel(bytes: Buffer): Model {
       const longOffset = /^\/(\d+)$/.exec(rawName)?.[1];
       name = longOffset && longNames ? longName(longNames, Number(longOffset)) : printable(rawName.replace(/\/$/, ""));
     }
-    members.push(sectionLine(name, data, available));
+    members.push(sectionLine(name, base + data, available));
     if (available < size) {
       state.incomplete = true;
       break;
@@ -588,8 +534,9 @@ function wasmModel(bytes: Buffer): Model {
   return { head: `wasm version=${version}`, sections, imports, exports, incomplete: state.incomplete || offset < bytes.length };
 }
 
-function model(bytes: Buffer, format: Format): Model {
+function model(bytes: Buffer, format: Format, options: ParseOptions): Model {
   if (format === "pe") return peModel(bytes);
+  if (format === "macho") return machoModel(bytes, options.arch, archiveModel);
   if (format === "coff") return coffModel(bytes);
   if (format === "elf") return elfModel(bytes);
   if (format === "archive") return archiveModel(bytes);
@@ -597,16 +544,17 @@ function model(bytes: Buffer, format: Format): Model {
 }
 
 /** A file cut inside its main header still names its format, with every view empty and [incomplete]. */
-export function parse(bytes: Buffer, format: Format): Model {
+export function parse(bytes: Buffer, format: Format, options: ParseOptions = {}): Model {
+  if (options.arch !== undefined && format !== "macho") throw new Error(`--arch applies only to Mach-O files, not ${format}`);
   try {
-    return model(bytes, format);
+    return model(bytes, format, options);
   } catch (error) {
     if (!(error instanceof TruncatedError)) throw error;
     const empty = (applies: boolean) => (applies ? [] : undefined);
     return {
       head: `${format} bytes=${bytes.length}`,
       sections: [],
-      segments: empty(format === "elf"),
+      segments: empty(format === "elf" || format === "macho"),
       symbols: [],
       imports: empty(format !== "coff" && format !== "archive"),
       exports: empty(format !== "coff" && format !== "archive"),

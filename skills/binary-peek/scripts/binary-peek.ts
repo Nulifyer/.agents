@@ -14,15 +14,16 @@ const DEFAULT_HEX_BYTES = 64;
 const VIEWS = ["--segments", "--symbols", "--imports", "--exports", "--strings", "--hex"] as const;
 type View = "sections" | "segments" | "symbols" | "imports" | "exports" | "strings" | "hex";
 
-const USAGE = `Usage: binary-peek <file> [view] [-m <regex>] [-o <tokens>] [--as ${FORMATS.join("|")}]
-Views (default: header and sections or archive members):
-  --segments  ELF program headers       --symbols  symbol table
+const USAGE = `Usage: binary-peek <file> [view] [-m <regex>] [-o <tokens>] [--as ${FORMATS.join("|")}] [--arch <name>]
+Views (default: header and sections, archive members or universal slices):
+  --segments  ELF and Mach-O segments   --symbols  symbol table, or .NET types and members
   --imports   needed libraries and imported symbols
   --exports   exported symbols          --strings [-n <min>]  printable runs with offsets
   --hex <offset>[:<length>]  bytes at an offset (default ${DEFAULT_HEX_BYTES}, at most ${MAX_HEX_BYTES})
--m keeps lines matching a regex (case-insensitive). -o caps output in estimated tokens (default ${DEFAULT_OUTPUT_TOKENS}).`;
+-m keeps lines matching a regex (case-insensitive). -o caps output in estimated tokens (default ${DEFAULT_OUTPUT_TOKENS}).
+--arch picks a slice of a universal Mach-O file (default arm64, then x86-64, then the first).`;
 
-type Cli = { path: string; view: View; match?: RegExp; minimum: number; maxOutput: number; format?: Format; hex?: { offset: number; length: number } };
+type Cli = { path: string; view: View; match?: RegExp; minimum: number; maxOutput: number; format?: Format; arch?: string; hex?: { offset: number; length: number } };
 
 function number(value: string | undefined, flag: string): number {
   const parsed = value === undefined ? Number.NaN : Number(value);
@@ -51,6 +52,9 @@ function parseArgs(args: string[]): Cli | undefined {
       const format = args[++index];
       if (!(FORMATS as readonly string[]).includes(format ?? "")) throw new Error(`--as takes ${FORMATS.join("|")}`);
       cli.format = format as Format;
+    } else if (argument === "--arch") {
+      cli.arch = args[++index];
+      if (!cli.arch) throw new Error("--arch needs a slice name such as arm64 or x86-64");
     } else if (argument.startsWith("-")) throw new Error(`Unknown option ${argument}\n${USAGE}`);
     else if (!path) path = argument;
     else throw new Error(`Unexpected argument ${argument}`);
@@ -112,7 +116,7 @@ export async function main(args = process.argv.slice(2)): Promise<string> {
     if (kind === "sqlite") return `sqlite bytes=${bytes.length}: not parsed. Use the schema-peek skill for its tables`;
     return `${kind ?? "unknown format"} bytes=${bytes.length}: not parsed; --strings and --hex still work`;
   }
-  const model = parse(bytes, format);
+  const model = parse(bytes, format, { arch: cli.arch });
   const lines = model[cli.view];
   if (!lines) throw new Error(`--${cli.view} does not apply to ${format}`);
   const tail = model.incomplete ? "\n[incomplete]" : "";

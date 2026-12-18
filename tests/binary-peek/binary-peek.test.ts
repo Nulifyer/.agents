@@ -52,6 +52,7 @@ function peFixture(): Buffer {
   bytes.writeUInt32LE(0x600, section + 16);
   bytes.writeUInt32LE(0x200, section + 20);
   bytes.writeUInt32LE(0x2100, at(0x2000) + 8);
+  bytes.writeUInt32LE(1, at(0x2000) + 16);
   const metadata = at(0x2100);
   bytes.writeUInt32LE(0x424a5342, metadata);
   bytes.writeUInt32LE(12, metadata + 12);
