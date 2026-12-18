@@ -224,7 +224,7 @@ async function shapeDirectory(
   }
 
   const deadline = Date.now() + DIRECTORY_PARSE_BUDGET_MS;
-  const header = `${candidatePaths.length} files`;
+  const header = `${candidatePaths.length} ${candidatePaths.length === 1 ? "file" : "files"}`;
   const more = estimateTokens("\n[more]");
   const lineCost = (text: string) => estimateTokens(`${text}\n`);
   const ignored = ignoredNote(scan.skippedNames);
@@ -349,7 +349,9 @@ async function shapeDirectory(
     };
   }
   const body = [...files.map((file) => file.text), ...notes].join("\n");
-  const empty = options.symbol ? "[no match]" : "[none]";
+  // With nothing found because the budget ran out, [more] alone says so; [none] or [no match] would be wrong.
+  // A symbol search can list files for their parse errors alone, so it says [no match] after them.
+  const empty = outputLimited ? "" : options.symbol ? (shownCount === 0 ? "\n[no match]" : "") : body ? "" : "\n[none]";
   const limit = outputLimited ? "\n[more]" : "";
   const incomplete = parseLimited || parseErrors > 0 ? "\n[incomplete]" : "";
   return {
@@ -362,8 +364,7 @@ async function shapeDirectory(
     omittedCount,
     parseErrors,
     files,
-    // With nothing shown because the budget ran out, [more] alone says so; [none] or [no match] would be wrong.
-    text: `${header}${body || !outputLimited ? `\n${body || empty}` : ""}${limit}${scanNotes.map((note) => `\n${note}`).join("")}${incomplete}`,
+    text: `${header}${body ? `\n${body}` : ""}${empty}${limit}${scanNotes.map((note) => `\n${note}`).join("")}${incomplete}`,
   };
 }
 

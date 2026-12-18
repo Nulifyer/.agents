@@ -26,7 +26,7 @@ const ECMASCRIPT_COMMON_QUERY = `
 (method_definition) @method
 (variable_declarator value: [(arrow_function) (function_expression)]) @function
 (export_statement "default" value: (class !name) @class)
-(export_statement "default" value: [(function_expression !name) (generator_function !name)] @function)
+(export_statement "default" value: [(function_expression !name) (generator_function !name) (arrow_function)] @function)
 (program (lexical_declaration "const" (variable_declarator name: (identifier)) @constant))
 (export_statement declaration: (lexical_declaration "const" (variable_declarator name: (identifier)) @constant))
 `;
@@ -88,6 +88,9 @@ export const LANGUAGE_SPECS: LanguageSpec[] = [
 (class_definition) @class
 (function_definition) @function
 (type_alias_statement) @type
+(module (expression_statement (assignment left: (identifier)) @constant))
+(module (expression_statement (assignment left: [(pattern_list (identifier) @constant) (tuple_pattern (identifier) @constant)])))
+(class_definition body: (block (expression_statement (assignment left: (identifier)) @field)))
 `,
   },
   {
@@ -99,6 +102,7 @@ export const LANGUAGE_SPECS: LanguageSpec[] = [
 (union_item) @struct
 (type_item) @type
 (trait_item) @trait
+(associated_type) @type
 (impl_item) @implementation
 (mod_item) @module
 (function_item) @function
@@ -117,6 +121,7 @@ export const LANGUAGE_SPECS: LanguageSpec[] = [
 (method_declaration) @method
 (method_elem) @method
 (type_spec) @type
+(type_alias) @type
 (const_spec) @constant
 (source_file (var_declaration (var_spec) @constant))
 (source_file (var_declaration (var_spec_list (var_spec) @constant)))
@@ -176,13 +181,14 @@ export const LANGUAGE_SPECS: LanguageSpec[] = [
 (constructor_declaration) @constructor
 (destructor_declaration) @method
 (method_declaration) @method
+(operator_declaration) @method
 (conversion_operator_declaration) @method
 (local_function_statement) @function
 (property_declaration) @property
 (indexer_declaration) @property
 (event_declaration) @property
 (event_field_declaration) @property
-(field_declaration) @field
+(field_declaration (variable_declaration (variable_declarator) @field))
 `,
   },
   {
@@ -417,7 +423,7 @@ export const LANGUAGE_SPECS: LanguageSpec[] = [
 (constructor_declaration) @constructor
 (method_declaration) @method
 (property_declaration) @property
-(field_declaration) @field
+(field_declaration (variable_declaration (variable_declarator) @field))
 `,
   },
   {
@@ -473,9 +479,15 @@ export const LANGUAGE_SPECS: LanguageSpec[] = [
     query: `
 (function_declaration) @function
 (test_declaration) @function
-(opaque_declaration) @type
-(error_set_declaration) @type
-(variable_declaration ["var" "const"]) @constant
+(variable_declaration [(struct_declaration) (union_declaration)]) @struct
+(variable_declaration (enum_declaration)) @enum
+(variable_declaration [(opaque_declaration) (error_set_declaration)]) @type
+(source_file (variable_declaration ["var" "const"]) @constant)
+(struct_declaration (variable_declaration ["var" "const"]) @constant)
+(union_declaration (variable_declaration ["var" "const"]) @constant)
+(enum_declaration (variable_declaration ["var" "const"]) @constant)
+(opaque_declaration (variable_declaration ["var" "const"]) @constant)
+(container_field name: (identifier)) @field
 `,
   },
 ];

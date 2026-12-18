@@ -153,7 +153,7 @@ describe("ignored folder names", () => {
     expect(named.text).not.toContain("[skipped");
 
     const all = await shapeTarget(root, { symbol: "Run" });
-    expect(all.text).toBe("1 files\n[no match]\n[skipped build, out: name one in the glob to include it]");
+    expect(all.text).toBe("1 file\n[no match]\n[skipped build, out: name one in the glob to include it]");
     expect(all.text).not.toContain("node_modules");
 
     const scoped = await shapeTarget(root, { glob: "internal/other/*.go" });
@@ -173,7 +173,7 @@ describe("regex case", () => {
 });
 
 describe("declaration captures", () => {
-  test("Zig lists declarations, not assignments or discards, and names tests from their string", async () => {
+  test("Zig lists declarations, not locals, assignments or discards, and names tests from their string", async () => {
     const source = `pub fn f() void {
     var pi: usize = 0;
     pi += 1;
@@ -188,7 +188,7 @@ test "adds numbers" {
 }
 `;
     expect((await shapeSource("z.zig", source)).text).toBe(
-      "zig 12L\nfn f :1-7\n var pi :2\n var q :5\nfn adds numbers :9-12\n var x :10",
+      "zig 12L\nfn f :1-7\nfn adds numbers :9-12",
     );
   });
 
@@ -233,8 +233,8 @@ test "adds numbers" {
 
 describe("binary signatures", () => {
   test("text that starts with PK or BZh is source; real signatures are not", async () => {
-    expect((await shapeBytes("pk.py", Buffer.from("PKGS = 1\n\ndef f():\n    pass\n"))).text).toBe("python 4L\nfn f :3-4");
-    expect((await shapeBytes("bz.py", Buffer.from("BZh = 1\n"))).text).toBe("python 1L\n[no match]");
+    expect((await shapeBytes("pk.py", Buffer.from("PKGS = 1\n\ndef f():\n    pass\n"))).text).toBe("python 4L\nvar PKGS :1\nfn f :3-4");
+    expect((await shapeBytes("bz.py", Buffer.from("BZh = 1\n"))).text).toBe("python 1L\nvar BZh :1");
     await expect(shapeBytes("a.py", Buffer.from("PK\x03\x04 rest"))).rejects.toThrow("a.py [zip]");
     await expect(shapeBytes("a.py", Buffer.from([0x42, 0x5a, 0x68, 0x39, 0x31, 0x41, 0x59, 0x26, 0x53, 0x59]))).rejects.toThrow(
       "a.py [bzip2]",
@@ -267,5 +267,127 @@ describe("CLI errors say what failed and what to try", () => {
     const cut = await shapeTarget(folder(broken), { symbol: "missing", maxOutput: 50 });
     expect(cut.text).toContain("[more]");
     expect(cut.text).not.toContain("[no match]");
+    const whole = await shapeTarget(folder({ "a.js": "function b( {\n", "c.js": "function c() {}\n" }), { symbol: "missing" });
+    expect(whole.text).toBe("2 files\na.js 1L errors=1\n[no match]\n[incomplete]");
+  });
+});
+
+describe("declarations named and listed in every common form", () => {
+  test("C# fields are named after their declarators, not their types", async () => {
+    const source = `class Foo {
+  [Obsolete]
+  private Foo _f;
+  private int a, b;
+  private List<Foo> _list = new();
+  public Foo Prop { get; set; }
+}
+`;
+    expect((await shapeSource("f.cs", source)).text).toBe("csharp 7L\ntype Foo {_f,a,b,_list,Prop} :1-7");
+    expect((await shapeSource("f.cs", source, { symbol: "b" })).text).toBe("prop b :4");
+    expect((await shapeSource("f.cs", source, { symbol: "_f" })).text).toBe("prop _f :2-3");
+    const razor = "@code {\n    private Foo _f;\n}\n";
+    expect((await shapeSource("p.razor", razor)).text).toBe("razor 3L\nsec code :1-3\n prop _f :2");
+  });
+
+  test("C# operators are named by their token", async () => {
+    const source = `class Foo {
+  public static Foo operator +(Foo a, Foo b) => a;
+  public static Foo operator checked -(Foo a) => a;
+  public static bool operator ==(Foo a, Foo b) => true;
+  public static implicit operator int(Foo f) => 0;
+  void method() {}
+}
+`;
+    expect((await shapeSource("o.cs", source)).text).toBe(
+      "csharp 7L\ntype Foo :1-7\n fn operator + :2\n fn operator checked - :3\n fn operator == :4\n fn operator int :5\n fn method :6",
+    );
+  });
+
+  test("Go type aliases are types, alone or grouped", async () => {
+    const source = "package p\n\ntype B = int\n\ntype (\n\tC = string\n\tD int\n)\n";
+    expect((await shapeSource("a.go", source)).text).toBe("go 8L\ntype B :3\ntype C :6\ntype D :7");
+  });
+
+  test("anonymous default arrow functions are named default", async () => {
+    expect((await shapeSource("d.ts", "export default () => 1\n")).text).toBe("typescript 1L\nfn default :1");
+    expect((await shapeSource("d.js", "export default async () => {\n  return 2;\n}\n")).text).toBe(
+      "javascript 3L\nfn default :1-3",
+    );
+  });
+
+  test("Python module assignments, class attributes and a method named method", async () => {
+    const source = `MAX = 10
+name: str = "x"
+a, b = 1, 2
+
+
+@dataclass
+class Point:
+    x: int
+    LIMIT = 5
+
+    def method(self):
+        total = 0
+        return total
+`;
+    expect((await shapeSource("p.py", source)).text).toBe(
+      "python 13L\nvar MAX :1\nvar name :2\nvar a :3\nvar b :3\ntype Point {x,LIMIT} :6-13\n fn method :11-13",
+    );
+  });
+
+  test("Rust associated types and attribute ranges", async () => {
+    const source = `trait Area {
+    type Output;
+    fn area(&self) -> f64;
+}
+
+#[derive(Debug)]
+#[repr(C)]
+struct Point {
+    x: i32,
+}
+`;
+    expect((await shapeSource("a.rs", source)).text).toBe(
+      "rust 10L\ntype Area :1-4\n type Output :2\n fn area :3\ntype Point {x} :6-10",
+    );
+  });
+
+  test("Zig container declarations are types with their fields; error sets are not named after a member", async () => {
+    const source = `pub const Point = struct {
+    x: i32,
+
+    pub fn init(x: i32) Point {
+        return .{ .x = x };
+    }
+};
+const Color = enum { red, green };
+pub const FileError = error{ NotFound, Denied };
+const Handle = opaque {};
+var global: i32 = 0;
+`;
+    expect((await shapeSource("p.zig", source)).text).toBe(
+      "zig 11L\ntype Point {x} :1-7\n fn init :4-6\ntype Color {red,green} :8\ntype FileError :9\ntype Handle :10\nvar global :11",
+    );
+  });
+
+  test("Zig lists file and container constants, not locals inside functions, tests or comptime blocks", async () => {
+    const source = `const std = @import("std");
+pub const P = struct {
+    const inner = 3;
+    pub fn f() void {
+        var local: i32 = 1;
+        _ = local;
+    }
+};
+test "t" {
+    const q = 1;
+    _ = q;
+}
+comptime {
+    const c = 1;
+    _ = c;
+}
+`;
+    expect((await shapeSource("l.zig", source)).text).toBe("zig 16L\nvar std :1\ntype P :2-8\n var inner :3\n fn f :4-7\nfn t :9-12");
   });
 });

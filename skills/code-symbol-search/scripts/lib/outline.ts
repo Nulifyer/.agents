@@ -86,6 +86,8 @@ type IndexedSymbol = {
   doc?: string;
   parameters?: string[];
   omittedParameterCount?: number;
+  /** The name is the kind standing in for a missing one, not a declared name such as a Python method named method. */
+  unnamed?: boolean;
   children: IndexedSymbol[];
 };
 
@@ -738,6 +740,19 @@ function ancestor(node: SyntaxNode, types: Set<string>): SyntaxNode | undefined 
 function expandedNode(node: SyntaxNode, language: string): SyntaxNode {
   let current = node;
   if (language === "python" && current.parent?.type === "decorated_definition") current = current.parent;
+  // a, b = 1, 2 lists each name with the whole assignment's range.
+  if (language === "python" && current.type === "identifier" && current.parent?.parent?.type === "assignment") {
+    current = current.parent.parent;
+  }
+  // A C# field lists each declarator with the whole declaration's range, so int a, b; gives a and b.
+  if (
+    (language === "csharp" || language === "razor") &&
+    current.type === "variable_declarator" &&
+    current.parent?.type === "variable_declaration" &&
+    current.parent.parent?.type === "field_declaration"
+  ) {
+    current = current.parent.parent;
+  }
   if (["typescript", "tsx", "javascript", "jsx"].includes(language)) {
     if (current.type === "variable_declarator" && /^(?:lexical|variable)_declaration$/.test(current.parent?.type ?? "")) {
       current = current.parent as SyntaxNode;
@@ -747,7 +762,7 @@ function expandedNode(node: SyntaxNode, language: string): SyntaxNode {
   // A Go declaration owns its keyword only when it declares one name; a grouped spec keeps its own range.
   if (
     language === "go" &&
-    ((current.type === "type_spec" && current.parent?.type === "type_declaration") ||
+    (((current.type === "type_spec" || current.type === "type_alias") && current.parent?.type === "type_declaration") ||
       (current.type === "var_spec" && current.parent?.type === "var_declaration")) &&
     current.parent.namedChildren.filter((child) => child !== null && child.type !== "comment").length === 1
   ) {
@@ -762,12 +777,16 @@ function expandedNode(node: SyntaxNode, language: string): SyntaxNode {
   return current;
 }
 
-/** A TypeScript method's decorators are its preceding siblings in the class body; its range starts at the first. */
+/**
+ * A TypeScript method's decorators and a Rust item's #[...] attributes are its preceding siblings;
+ * its range starts at the first.
+ */
 function decoratedStart(item: SyntaxNode, language: string): SyntaxNode {
-  if (!ECMASCRIPT_LANGUAGES.has(language) || item.parent?.type !== "class_body") return item;
+  const marker = language === "rust" ? "attribute_item" : "decorator";
+  if (language !== "rust" && (!ECMASCRIPT_LANGUAGES.has(language) || item.parent?.type !== "class_body")) return item;
   let start = item;
   let previous = item.previousNamedSibling;
-  while (previous?.type === "decorator") {
+  while (previous?.type === marker) {
     start = previous;
     previous = previous.previousNamedSibling;
   }
@@ -857,13 +876,22 @@ function symbolName(node: SyntaxNode, kind: SymbolKind, language: string): strin
   if (
     ECMASCRIPT_LANGUAGES.has(language) &&
     node.parent?.type === "export_statement" &&
-    ["class", "function_expression", "generator_function"].includes(node.type) &&
+    ["class", "function_expression", "generator_function", "arrow_function"].includes(node.type) &&
     !node.childForFieldName("name")
   ) {
     return "default";
   }
   if (language === "csharp") {
     if (node.type === "destructor_declaration") return `~${node.childForFieldName("name")?.text ?? ""}`;
+    if (node.type === "operator_declaration") {
+      // The operator token sits between the operator keyword and the parameter list: operator +, operator checked -.
+      const keyword = node.children.find((child) => child?.type === "operator");
+      const parameters = node.childForFieldName("parameters");
+      if (keyword && parameters) {
+        const token = node.text.slice(keyword.endIndex - node.startIndex, parameters.startIndex - node.startIndex);
+        return `operator ${token.replace(/\s+/g, " ").trim()}`;
+      }
+    }
     if (node.type === "conversion_operator_declaration") {
       return `operator ${node.childForFieldName("type")?.text.replace(/\s+/g, "") ?? ""}`.trim();
     }
@@ -1137,8 +1165,11 @@ function nestSymbols(symbols: IndexedSymbol[]): IndexedSymbol[] {
       if (parent.startIndex <= symbol.startIndex && symbol.endIndex <= parent.endIndex) break;
       stack.pop();
     }
-    const parent = stack.at(-1);
-    if (parent && (parent.startIndex !== symbol.startIndex || parent.endIndex !== symbol.endIndex)) {
+    // Names sharing one declaration's range, such as int a, b;, are siblings under the enclosing symbol.
+    const parent = stack.findLast(
+      (candidate) => candidate.startIndex !== symbol.startIndex || candidate.endIndex !== symbol.endIndex,
+    );
+    if (parent) {
       parent.children.push(symbol);
     } else {
       roots.push(symbol);
@@ -1328,7 +1359,7 @@ function symbolLabel(symbol: IndexedSymbol): string {
     ? `(${symbol.parameters.join(",")}${symbol.omittedParameterCount ? `,+${symbol.omittedParameterCount}` : ""})`
     : "";
   const kind = SHAPE_KIND[symbol.kind];
-  return symbol.name === symbol.kind && symbol.kind !== "constructor"
+  return (symbol.unnamed ?? symbol.name === symbol.kind) && symbol.kind !== "constructor"
     ? `${kind}${parameters}`
     : `${kind} ${symbol.name}${parameters}`;
 }
@@ -1850,6 +1881,8 @@ export async function shapeSource(
         symbols.push({
           kind,
           name,
+          // symbolName falls back to the captured kind; a declaration may also be named after its kind, as in void method().
+          unnamed: name === capturedKind && definition.childForFieldName("name")?.text !== name,
           startLine: start.startPosition.row + 1 + lineBase,
           endLine: inclusiveEndLine(end) + lineBase,
           startColumn: start.startPosition.column,
@@ -1948,7 +1981,8 @@ export async function shapeSource(
           ? errors.trim()
           : `${spec.id} ${lineCount}L${errors}`;
       const focusLine = options.line !== undefined && focus?.includes(" > ") ? `${header ? "\n" : ""}@ ${focus}` : "";
-      const noMatches = selectedRoots.length === 0 ? `${header || focusLine ? "\n" : ""}[no match]` : "";
+      // A folder scan says [no match] once for all its files; a file listed there for its errors needs no line of its own.
+      const noMatches = selectedRoots.length === 0 && !options.inFolder ? `${header || focusLine ? "\n" : ""}[no match]` : "";
       const queryLimited = query.didExceedMatchLimit();
       // A folder scan prints one [incomplete] for all its files; each file's header still counts its errors.
       const fixedSuffix = queryLimited || (parseErrors > 0 && !options.inFolder) ? "\n[incomplete]" : "";
