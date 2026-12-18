@@ -3,8 +3,9 @@
 // skills' scripts can read.
 
 import { Database } from "bun:sqlite";
-import { copyFileSync, cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { gunzipSync } from "node:zlib";
 
 const REPO = resolve(import.meta.dir, "../..");
 
@@ -32,6 +33,7 @@ const STUBS: Record<string, string> = {
 	"app.sqlite": "",
 	"libfoo.so": "\x7fELF",
 	"app.exe": "MZ",
+	"queries/monthly.sql": "SELECT strftime('%Y-%m', placed_at) AS month, sum(total) FROM orders GROUP BY 1;\n",
 	"scripts/fetch.sh": "curl -LO https://example.invalid/tessdata-5.3.tar.gz\n",
 	"scripts/deploy.ps1": "param($Target)\ngit pull\nnpm run build\nCopy-Item dist $Target -Recurse\n",
 };
@@ -59,6 +61,12 @@ function buildRealFiles(dir: string): void {
 	for (const name of ["headings.docx", "tables.xlsx", "mail.eml"]) copyFileSync(join(REPO, "tests/to-markdown/fixtures", name), join(dir, name));
 	// Any ELF program serves: the cases ask for its libraries and for the analysis tools on this machine.
 	copyFileSync("/usr/bin/true", join(dir, "tool.bin"));
+
+	// A PostgreSQL dump with rows, a Parquet file, a .NET assembly and a Mach-O program, from the peek skills' own fixtures.
+	copyFileSync(join(REPO, "tests/schema-peek/fixtures/generated/pg-dump.sql"), join(dir, "dump.sql"));
+	writeFileSync(join(dir, "alltypes.parquet"), Buffer.from(readFileSync(join(REPO, "tests/schema-peek/fixtures/upstream/alltypes_plain.parquet.b64"), "utf8"), "base64"));
+	copyFileSync(join(REPO, "tests/binary-peek/fixtures/Peek.Fixture.dll"), join(dir, "Peek.Fixture.dll"));
+	writeFileSync(join(dir, "tally-macos"), gunzipSync(readFileSync(join(REPO, "tests/binary-peek/fixtures/main-arm64.gz"))));
 
 	// 60 top-level sections, so that only a selected subtree fits one screen of output.
 	const lines = (n: number) => Array.from({ length: 4 }, (_, i) => ({ sku: `SKU-${n}-${i}`, qty: i + 1, price: { amount: 9.5, currency: "EUR" }, notes: null }));

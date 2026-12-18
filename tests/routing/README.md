@@ -32,13 +32,13 @@ Each agent runs `claude -p` with Opus at medium effort by default. It gets a tem
 
 A load case does not let the agent finish the task. It only shows which skill the agent reached for first. Most files in its repository are stubs with the right name and almost no content.
 
-An exec case gets real files: a Word document, a workbook and an email from `tests/to-markdown/fixtures/`, a 5 MB source file, a nested JSON file, a SQLite database and an ELF program. `cmd` patterns must each match a command the agent ran, `notCmd` and `notRead` patterns must match none, and `answer` must match the final reply.
+An exec case gets real files: a Word document, a workbook and an email from `tests/to-markdown/fixtures/`, a 5 MB source file, a nested JSON file, a SQLite database, a PostgreSQL dump, a Parquet file, an ELF program, a Mach-O program and a .NET assembly. `cmd` patterns must each match a command the agent ran, `notCmd` and `notRead` patterns must match none, and `answer` must match the final reply.
 
 Exec cases need what the skills need: `bun run setup` at the repository root, `sqlgo` for `use-sqlgo`, and Ghidra for `use-reverse`. `use-binary` and `use-reverse` read a copy of `/usr/bin/true`, so they need a Linux host.
 
 ## What it costs
 
-Each case runs twice by default, so a full run is 188 agent runs. When this was written, half the runs took under 8 seconds and the longest took 47, and a full run with `--jobs 8` finished in about four minutes. Six run at once unless you pass `--jobs`. A load run is stopped after 4 minutes and an exec run after 8.
+Each case runs twice by default, so a full run is 200 agent runs. When a full run was 188, half the runs took under 8 seconds and the longest took 47, and the full run with `--jobs 8` finished in about four minutes. Six run at once unless you pass `--jobs`. A load run is stopped after 4 minutes and an exec run after 8.
 
 ## Reading the results
 
