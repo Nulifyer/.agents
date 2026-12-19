@@ -12,3 +12,7 @@
 - Code that more than one skill uses goes in `lib/` at the repository root, imported by relative path. Its tests live in `tests/lib/`. Bound output that goes back to an agent in tokens, with `estimateTokens` from `lib/tokens.ts`, not in characters or lines. `bun lib/tokens.ts FILE...` counts a file's tokens; `--exact` asks the API.
 - Guidance that more than one skill reads goes in `references/` at the repository root. Link it by relative path from the skill, such as `../../references/<file>.md`.
 - `tests/routing/` and `tests/project-continuity/behavior/` start real agents. Don't run them on your own after changing a skill: say which cases would check the change and wait for the user's yes. Once the user asks for these checks, rerunning the affected cases within that request is fine. `bun run check` needs no ask.
+
+## Project records
+
+This project keeps its plan, decisions, status, and task ledgers in `.agents/`. Before substantial work, read `.agents/README.md` when it exists and the ledgers in `.agents/work/` for your task. Before changing an area, search `.agents/` for it. Check `.agents/UPKEEP.md`, when present, before a release and before changing a path it lists. Keep these records current as `.agents/README.md` describes.

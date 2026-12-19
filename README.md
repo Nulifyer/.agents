@@ -145,7 +145,8 @@ script also works when invoked from another directory.
 | `references/` | Guidance that several skills read, such as prompt compression |
 | `package.json`, `bun.lock` | Every skill's packages and the development tools, pinned to exact versions |
 | `downloads/<name>/` | Files a skill's setup downloads, such as the speech model. Git ignores the folder |
-| `.agents/UPKEEP.md` | Pinned versions that no package tool reports, such as the speech models |
+| `.agents/UPKEEP.md` | What to recheck over time that no package tool reports, such as the speech models and the copied guget skill |
+| `.agents/work/` | Ledgers for work in progress on this collection |
 
 After setup, run the type check, the lint, and every test from the repository
 root:
