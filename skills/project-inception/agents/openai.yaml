@@ -1,4 +1,4 @@
 interface:
   display_name: "Project Inception"
-  short_description: "Agree on a new project's goals, scope, and design"
-  default_prompt: "Use $project-inception to agree on this project's goals, scope, architecture, and proof of completion."
+  short_description: "Agree on goals, scope, and design for new or large work"
+  default_prompt: "Use $project-inception to agree on the goals, scope, design, and proof of completion for this project or this large change."

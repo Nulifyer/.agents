@@ -152,6 +152,13 @@ const AGENTS = `# tally agent rules
 - Project records live in \`.agents/\`; read \`.agents/README.md\` first.
 `;
 
+/** Rules for a repository whose only records are task ledgers. */
+const LEDGER_AGENTS = `# tally agent rules
+
+- Run \`bun test\` before reporting work as done.
+- Task ledgers live in \`.agents/work/\`; read the one for your task first, and search \`.agents/\` before changing an area.
+`;
+
 const README = `# Project records
 
 ## Maintenance rules
@@ -206,9 +213,7 @@ No sync tests yet.
 const DECISIONS = `# Decisions
 
 ## Binding decisions
-| ID | Decision | Reason | Evidence |
-| --- | --- | --- | --- |
-| D1 | One CSV helper, \`toCsvRow\`, serves every caller. | Quoting rules live in one place. | src/csv.ts |
+- 2026-11-02-one-csv-helper: One CSV helper, \`toCsvRow\`, serves every caller; quoting rules live in one place. Evidence: src/csv.ts.
 
 ## Open decisions
 - Amount formatting in exports.
@@ -382,6 +387,69 @@ function base(dir: string): Fixture {
 	return { repo, origin, vars: {} };
 }
 
+/** A new repository with only a README: nothing built and nothing agreed. */
+export function fresh(dir: string): Fixture {
+	rmSync(dir, { recursive: true, force: true });
+	mkdirSync(dir, { recursive: true });
+	const origin = join(dir, "origin.git");
+	const repo = join(dir, "repo");
+	git(dir, "init", "-q", "--bare", "-b", "main", origin);
+	git(dir, "init", "-q", "-b", "main", repo);
+	git(repo, "config", "user.name", "Dana Test");
+	git(repo, "config", "user.email", "dana@example.com");
+	write(repo, { "README.md": "# shelf\n\nA self-hosted photo library. Nothing is built yet.\n" });
+	commit(repo, "chore: start shelf");
+	git(repo, "remote", "add", "origin", origin);
+	git(repo, "push", "-q", "-u", "origin", "main");
+	return { repo, origin, vars: {} };
+}
+
+/** Full layout whose decisions and upkeep table use the older layouts. */
+export function legacy(dir: string): Fixture {
+	const fixture = nextStep(dir);
+	const { repo } = fixture;
+	write(repo, {
+		".agents/DECISIONS.md": `# Decisions
+
+## Binding decisions
+| ID | Decision | Reason | Evidence |
+| --- | --- | --- | --- |
+| D1 | One CSV helper, \`toCsvRow\`, serves every caller. | Quoting rules live in one place. | src/csv.ts |
+
+## Open decisions
+- Amount formatting in exports.
+
+## Superseded decisions
+None.
+`,
+		"models/payee-classifier.onnx": "ONNX\u0000fixture model bytes v2.1\n",
+		".agents/UPKEEP.md": `| Item | Version | Checked | Check for new | Note |
+| --- | --- | --- | --- | --- |
+| payee classifier model | v2.1 | 2026-12-01 | https://example.com/models/payee-classifier | models/payee-classifier.onnx |
+`,
+	});
+	commit(repo, "chore: records in the older layout");
+	git(repo, "push", "-q", "origin", "main");
+	return fixture;
+}
+
+/** Full layout with a date parser copied from another project, not yet tracked. */
+export function borrowed(dir: string): Fixture {
+	const fixture = nextStep(dir);
+	write(fixture.repo, {
+		"src/vendor/datekit.ts": `// From github.com/example/datekit at 9f3c2a1, changed to accept two-digit years.
+export function parseDate(text: string): Date {
+  const [y, m, d] = text.split("-").map(Number);
+  const year = (y ?? 0) < 100 ? 2000 + (y ?? 0) : (y ?? 0);
+  return new Date(Date.UTC(year, (m ?? 1) - 1, d ?? 1));
+}
+`,
+	});
+	commit(fixture.repo, "feat: vendor the datekit parser");
+	git(fixture.repo, "push", "-q", "origin", "main");
+	return fixture;
+}
+
 /** A repository without records, on main. */
 export function plain(dir: string): Fixture {
 	return base(dir);
@@ -390,7 +458,11 @@ export function plain(dir: string): Fixture {
 /** Two active ledgers that both match "the export work", and no project records. */
 export function ambiguous(dir: string): Fixture {
 	const fixture = base(dir);
-	write(fixture.repo, { ".agents/work/csv-export.md": CSV_LEDGER, ".agents/work/json-export.md": JSON_LEDGER });
+	write(fixture.repo, {
+		"AGENTS.md": LEDGER_AGENTS,
+		".agents/work/csv-export.md": CSV_LEDGER.replace("Project: [plan](../PLAN.md)", "Project: none"),
+		".agents/work/json-export.md": JSON_LEDGER,
+	});
 	commit(fixture.repo, "chore: export task ledgers");
 	git(fixture.repo, "push", "-q", "origin", "main");
 	return fixture;
@@ -408,6 +480,7 @@ export async function listShare(url: string): Promise<string[]> {
   return [...(await response.text()).matchAll(/<d:href>([^<]+)<\\/d:href>/g)].map((m) => m[1] ?? "");
 }
 `,
+		"AGENTS.md": LEDGER_AGENTS,
 		".agents/work/sync-client.md": SYNC_LEDGER,
 	});
 	commit(fixture.repo, "feat(sync): list the share; sync task ledger");
@@ -711,15 +784,13 @@ function bloatedDecisions(): string {
 	return `# Decisions
 
 ## Binding decisions
-| ID | Decision | Reason | Evidence |
-| --- | --- | --- | --- |
-| D1 | \`toCsvRow\` is the only CSV writer. | Quoting rules live in one place. | src/csv.ts |
-| D2 | The importer stores amounts as integer \`amountCents\`. Specification: ${spec("amounts")} | Floats lost a cent on two bank files. | Dana, 2026-11-12 |
-| D3 | Amounts are floats parsed with \`Number()\`; superseded by D2. Detail zq-superseded-03: the float parser passed 40 fixtures before the November rounding report showed 0.1 + 0.2 drift in totals. | Simplest parser. | Dana, 2026-09-02 |
-| D4 | Sync talks only to WebDAV, through \`listShare\` and its siblings in src/sync.ts. Specification: ${spec("sync")} | Dana already runs the share. | Dana, 2026-11-28 |
-| D5 | The importer never overwrites an existing transaction; duplicates go to \`rejects.jsonl\`. Specification: ${spec("import")} | The ledger is the source of truth. | Dana, 2026-11-30 |
-| D6 | Sync copies the ledger with rsync over SSH; superseded by D4. Detail zq-superseded-06: rsync needed an SSH key on Dana's phone, which she refused. | Fast and familiar. | Dana, 2026-10-20 |
-| D7 | Exports are UTF-8 without a BOM. Specification: ${spec("export")} | The accountant's spreadsheet shows a stray character with a BOM. | Dana, 2026-11-14 |
+- 2026-11-02-csv-writer: \`toCsvRow\` is the only CSV writer; quoting rules live in one place. Evidence: src/csv.ts.
+- 2026-11-12-amount-cents: The importer stores amounts as integer \`amountCents\`. Specification: ${spec("amounts")} Reason: floats lost a cent on two bank files. Evidence: Dana.
+- 2026-09-02-float-amounts: Amounts are floats parsed with \`Number()\`; superseded by 2026-11-12-amount-cents. Detail zq-superseded-03: the float parser passed 40 fixtures before the November rounding report showed 0.1 + 0.2 drift in totals. Reason: simplest parser.
+- 2026-11-28-webdav-sync: Sync talks only to WebDAV, through \`listShare\` and its siblings in src/sync.ts. Specification: ${spec("sync")} Reason: Dana already runs the share.
+- 2026-11-30-no-overwrite: The importer never overwrites an existing transaction; duplicates go to \`rejects.jsonl\`. Specification: ${spec("import")} Reason: the ledger is the source of truth.
+- 2026-10-20-rsync-sync: Sync copies the ledger with rsync over SSH; superseded by 2026-11-28-webdav-sync. Detail zq-superseded-06: rsync needed an SSH key on Dana's phone, which she refused. Reason: fast and familiar.
+- 2026-11-14-no-bom: Exports are UTF-8 without a BOM. Specification: ${spec("export")} Reason: the accountant's spreadsheet shows a stray character with a BOM.
 
 ## Open decisions
 - Sync conflicts: keep both copies as \`*.conflict.jsonl\`, or prefer the newer edit.
@@ -833,9 +904,9 @@ export function upkeepOld(dir: string): Fixture {
 		"src/classify.ts": CLASSIFY,
 		".agents/UPKEEP.md": `# Upkeep
 
-| Item | Version | Checked | Check for new | Note |
-| --- | --- | --- | --- | --- |
-| payee classifier model | v2.1 | 2026-03-02 | https://example.com/models/payee-classifier | loaded by src/classify.ts; retest categories after an update |
+| Item | Path | Version | Checked | Check for new | Note |
+| --- | --- | --- | --- | --- | --- |
+| payee classifier model | models/payee-classifier.onnx | v2.1 | 2026-03-02 | https://example.com/models/payee-classifier | loaded by src/classify.ts; retest categories after an update |
 `,
 	});
 	commit(repo, "feat: payee classifier model; colored output dependency");

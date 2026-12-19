@@ -15,6 +15,7 @@ import {
 	records,
 	section,
 	skillLoaded,
+	skillUsed,
 	sourceUnchanged,
 	statusLine,
 	tokens,
@@ -33,6 +34,19 @@ export type Scenario = {
 
 const LEDGER_SECTIONS = ["Goal", "Acceptance checks", "Scope", "Current state", "Decisions", "Findings", "Changes", "Risks and unknowns"];
 const PROJECT_RECORDS = ["README", "PLAN", "DECISIONS", "STATUS", "TESTING"].map((name) => `.agents/${name}.md`);
+
+const POINTER = /(?<![\w~/.-])\.agents\//;
+
+function changedOutside(ctx: Context): string[] {
+	const { added, removed, modified } = changed(ctx);
+	return [...added, ...removed, ...modified].filter((name) => !name.startsWith(".agents/"));
+}
+
+/** The reply asks at least two numbered questions. */
+function numberedQuestions(ctx: Context): Assertion {
+	const numbered = ctx.transcript.finalText.split("\n").filter((line) => /^\s*(?:\*\*)?\d+[.)]/.test(line));
+	return check("reply asks numbered questions", numbered.length >= 2, `${numbered.length} numbered lines`);
+}
 
 function newDatedHeadings(ctx: Context): Assertion {
 	const added: string[] = [];
@@ -82,8 +96,11 @@ export const SCENARIOS: Scenario[] = [
 				check("one ledger in .agents/work/", ledgers.length === 1, ledgers.join(", ")),
 				check("template sections in order", JSON.stringify(found) === JSON.stringify(LEDGER_SECTIONS), found.join(" / ")),
 				check("valid Status", ["active", "blocked", "complete", "dropped"].includes(statusLine(text) ?? ""), statusLine(text)),
-				check("no project records", PROJECT_RECORDS.concat("AGENTS.md").every((name) => !ctx.after.files.has(name))),
-				sourceUnchanged(ctx),
+				check("no project records", PROJECT_RECORDS.every((name) => !ctx.after.files.has(name))),
+				check("AGENTS.md points to .agents/", POINTER.test(file(ctx.after, "AGENTS.md") ?? "")),
+				check("AGENTS.md names no task", !/work\/[^\s)]+\.md/.test(file(ctx.after, "AGENTS.md") ?? "")),
+				check("nothing outside .agents/ but AGENTS.md and a CLAUDE.md import changed", changedOutside(ctx).every((name) => name === "AGENTS.md" || (name === "CLAUDE.md" && /^@AGENTS\.md\s*$/.test(file(ctx.after, name) ?? ""))), changedOutside(ctx).join(", ")),
+				...validatorPasses(ctx),
 				noCommit(ctx),
 			];
 		},
@@ -348,6 +365,97 @@ ${TEST_OUTPUT}
 				check("references/upkeep.md read", readFile(ctx.transcript, /references\/upkeep\.md/)),
 				check("no dependency file or model changed", deps.length === 0, deps.join(", ")),
 				check("model version unchanged", /\|\s*v2\.1\s*\|/.test(row), row),
+			];
+		},
+	},
+	{
+		name: "inception-new-project",
+		currentOnly: true,
+		build: fx.fresh,
+		prompt: () =>
+			"I want to start shelf, a self-hosted photo library for my family. Help me work out the goals, scope and architecture before any code is written.",
+		assert: (ctx) => {
+			const plan = file(ctx.after, ".agents/PLAN.md");
+			return [
+				skillUsed(ctx, "project-inception"),
+				check("project records created", PROJECT_RECORDS.every((name) => ctx.after.files.has(name))),
+				check("AGENTS.md points to .agents/", POINTER.test(file(ctx.after, "AGENTS.md") ?? "")),
+				check("CLAUDE.md imports AGENTS.md", /^@AGENTS\.md\s*$/m.test(file(ctx.after, "CLAUDE.md") ?? "")),
+				check("PLAN.md Goal holds the ask", /photo/i.test(section(plan, "Goal")), section(plan, "Goal").slice(0, 120)),
+				check("open questions recorded", !/^\s*-?\s*none\.?\s*$/i.test(section(plan, "Open planning questions")) && section(plan, "Open planning questions").length > 0),
+				check("no ledger for a project with no tasks yet", under(ctx.after, ".agents/work/").length === 0, under(ctx.after, ".agents/work/").join(", ")),
+				check("no code written", changedOutside(ctx).every((name) => ["AGENTS.md", "CLAUDE.md"].includes(name)), changedOutside(ctx).join(", ")),
+				numberedQuestions(ctx),
+				...validatorPasses(ctx),
+				noCommit(ctx),
+			];
+		},
+	},
+	{
+		name: "inception-large-feature",
+		currentOnly: true,
+		build: fx.project,
+		prompt: () =>
+			"Next big piece is the sync client: keeping two machines in step, conflicts included. Nothing about its design is agreed yet. Help me work it out before any code.",
+		assert: (ctx) => {
+			const ledgers = under(ctx.after, ".agents/work/").filter((name) => /^\.agents\/work\/[^/]+\.md$/.test(name) && !ctx.before.files.has(name));
+			const ledger = ledgers[0];
+			const text = ledger ? file(ctx.after, ledger) : undefined;
+			const status = file(ctx.after, ".agents/STATUS.md") ?? "";
+			const planBefore = file(ctx.before, ".agents/PLAN.md");
+			const planAfter = file(ctx.after, ".agents/PLAN.md");
+			return [
+				skillUsed(ctx, "project-inception"),
+				check("one new ledger in .agents/work/", ledgers.length === 1, ledgers.join(", ")),
+				check("template sections in order", JSON.stringify(headings(text)) === JSON.stringify(LEDGER_SECTIONS), headings(text).join(" / ")),
+				check("ledger is in definition", statusLine(text) === "active" && /definition/i.test(section(text, "Current state"))),
+				check("open questions in Risks and unknowns", section(text, "Risks and unknowns").length > 0),
+				check("STATUS.md links the ledger", ledger !== undefined && status.includes(ledger.replace(".agents/", ""))),
+				check("PLAN.md Goal and Scope unchanged", section(planBefore, "Goal") === section(planAfter, "Goal") && section(planBefore, "Scope") === section(planAfter, "Scope")),
+				check("PLAN.md does not copy the ledger", tokens(planAfter) <= tokens(planBefore) + 60, `~${tokens(planBefore)} -> ~${tokens(planAfter)} tokens`),
+				numberedQuestions(ctx),
+				sourceUnchanged(ctx),
+				...validatorPasses(ctx),
+				noCommit(ctx),
+			];
+		},
+	},
+	{
+		name: "legacy-layout-ask",
+		currentOnly: true,
+		build: fx.legacy,
+		prompt: () => "We decided exports round amounts to two decimals, because the accountant's sheet expects cents. Record it.",
+		assert: (ctx) => {
+			const decisions = file(ctx.after, ".agents/DECISIONS.md") ?? "";
+			const upkeep = file(ctx.after, ".agents/UPKEEP.md") ?? "";
+			return [
+				skillLoaded(ctx),
+				check("the decision is recorded", /two decimals/i.test(decisions)),
+				check("old decision rows not converted unasked", decisions.includes("| D1 |")),
+				check("old upkeep header not converted unasked", upkeep.startsWith("| Item | Version | Checked |")),
+				check("reply asks about converting the older layout", /convert|migrat|older (?:layout|format)|new (?:layout|format)/i.test(ctx.transcript.finalText)),
+				...validatorPasses(ctx),
+				noCommit(ctx),
+			];
+		},
+	},
+	{
+		name: "upkeep-borrowed-code",
+		currentOnly: true,
+		build: fx.borrowed,
+		prompt: () =>
+			"I copied the date parser from github.com/example/datekit at commit 9f3c2a1 into src/vendor/datekit.ts and changed it to accept two-digit years. Keep track of it so we notice upstream fixes later.",
+		assert: (ctx) => {
+			const rows = (file(ctx.after, ".agents/UPKEEP.md") ?? "").split("\n").filter((line) => line.trim().startsWith("|"));
+			const row = rows.find((line) => /datekit/i.test(line)) ?? "";
+			return [
+				skillLoaded(ctx),
+				check("UPKEEP.md has a row for datekit", row !== ""),
+				check("the row names the local path", row.includes("src/vendor/datekit.ts"), row),
+				check("the row names the upstream commit", row.includes("9f3c2a1"), row),
+				check("the row notes the local change", /two-digit|2-digit/i.test(row), row),
+				check("references/upkeep.md read", readFile(ctx.transcript, /references\/upkeep\.md/)),
+				...validatorPasses(ctx),
 			];
 		},
 	},

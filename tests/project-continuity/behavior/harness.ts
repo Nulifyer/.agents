@@ -204,6 +204,18 @@ export function skillLoaded(ctx: Context): Assertion {
 	return check("skill loaded before first edit", ctx.transcript.skillBeforeEdit);
 }
 
+/** The agent loaded the named skill at some point, through the Skill tool or by reading its SKILL.md. */
+export function skillUsed(ctx: Context, name: string): Assertion {
+	const file = new RegExp(`${name}/SKILL\\.md`);
+	const used = ctx.transcript.tools.some(
+		(tool) =>
+			(tool.name === "Skill" && String(tool.input["skill"] ?? "").includes(name)) ||
+			(tool.name === "Read" && file.test(String(tool.input["file_path"] ?? ""))) ||
+			(tool.name === "Bash" && file.test(String(tool.input["command"] ?? ""))),
+	);
+	return check(`${name} loaded`, used);
+}
+
 export function sourceUnchanged(ctx: Context): Assertion {
 	const { added, removed, modified } = changed(ctx);
 	const touched = [...added, ...removed, ...modified].filter((name) => !name.startsWith(".agents/"));

@@ -1,6 +1,6 @@
 ---
 name: project-continuity
-description: Use when substantial repository work needs durable intent, progress, or handoff state across sessions or agents, for a project or one task; when resuming, catching up on, or cleaning up project records, a task ledger, or an old thread, branch, or PR; or when updating, adding, or checking pinned upstream versions such as dependencies and tools, including before a release. Skip routine one-off work.
+description: Use when substantial repository work needs durable intent, progress, or handoff state across sessions or agents, for a project or one task; when resuming, catching up on, or cleaning up project records, a task ledger, or an old thread, branch, or PR; or when tracking, updating, or checking what the project must recheck over time that package tools and CI do not report, such as copied code, pinned tools or models, versions written in docs, or dated external changes, including before a release. Skip routine one-off work.
 compatibility: Requires Bun for the validator.
 ---
 
@@ -10,11 +10,11 @@ Preserve the user's intended outcome and enough verified state to continue a pro
 
 ## Choose proportionate records
 
-Reuse the repository's conventions and trackers rather than starting a parallel system. Tools or several agents alone do not justify a record; a bounded question or small self-contained edit needs none.
+Reuse the repository's conventions and trackers rather than starting a parallel system. When the repository tracks plans, decisions, or status another way, or the validator flags an older layout, ask the user once whether to move it to this layout; if not, map the roles below onto what it has. Tools or several agents alone do not justify a record; a bounded question or small self-contained edit needs none.
 
 Project records hold durable goals, boundaries, decisions, and overall progress. Add a task ledger when an independently resumable outcome, such as a feature or part of a project, needs its own scope, acceptance evidence, ownership, dependencies, or handoff state. A long-running standalone task can have a ledger without project records; a simple project can keep its only task in project status.
 
-Write only within existing authority. Create a new record file only when the user asked for durable records, the repository already keeps them, or the user accepts a one-line proposal. Otherwise, and for read-only work, give the proposed record in your response. When you create one, say whether git tracks it. Commit, merge, rebase, or push only when the user asked for it or granted it in advance; otherwise ask. Records waiting to be saved are not a grant.
+Write only within existing authority. Create a new record file only when the user asked for durable records, the repository already keeps them, or the user accepts a one-line proposal. Otherwise, and for read-only work, give the proposed record in your response. Records are tracked by git unless the user explicitly opts out, so other clones and later sessions see them. Commit, merge, rebase, or push only when the user asked for it or granted it in advance; otherwise ask. Records waiting to be saved are not a grant.
 
 ## Recover intent
 
@@ -24,7 +24,7 @@ To resume a task, use the ledger path from the user or a handoff; otherwise look
 
 After a gap, such as an old thread, branch, PR, or ledger, fetch the base branch and read the live state of any PR or issue before trusting the records. Then settle the work as [catch-up](references/catch-up.md) describes. A resume or catch-up request authorizes changes to the records. Merging or rebasing onto the base, closing PRs or issues, deleting branches, and stopping task processes each need their own authority; otherwise propose them.
 
-Keep the requested outcome, its source, scope, constraints, and observable acceptance checks, with confirmed requirements apart from assumptions. Never let a current tactic or the next failing check replace the user's goal. When the user changes the goal, update affected acceptance checks, record the source, and keep compatible work. Resolve consequential ambiguity before dependent implementation while continuing independent authorized work. Use project-inception when project goals or boundaries need substantial definition, not for routine choices.
+Keep the requested outcome, its source, scope, constraints, and observable acceptance checks, with confirmed requirements apart from assumptions. Never let a current tactic or the next failing check replace the user's goal. When the user changes the goal, update affected acceptance checks, record the source, and keep compatible work. Resolve consequential ambiguity before dependent implementation while continuing independent authorized work. Use project-inception when a new project, or a large feature, rework, or redesign, has goals, scope, or design not yet agreed; not for routine choices.
 
 ## Give each fact one home
 
@@ -32,7 +32,7 @@ In the standard layout, records live under `.agents/`. Write a fact to the one r
 
 - `README.md`: read order and this repository's own record rules.
 - `PLAN.md`: agreed outcome, scope, boundaries, phases, and success conditions. Cut a finished phase to one line.
-- `DECISIONS.md`: project-wide choices later work must keep, a sentence or two each with the reason and a pointer to evidence, never a specification or test result. Cut a replaced choice to one line under superseded, and drop that line once nothing current depends on it.
+- `DECISIONS.md`: project-wide choices later work must keep, one line each: `- YYYY-MM-DD-slug: choice; reason (rejected: X). Evidence: <commit or lasting path>. Revisit when: <condition>.` The rejected and revisit parts are optional; never a specification or test result. Move a replaced choice to one line under Superseded decisions and keep it, so later work does not reopen it; when the file passes its threshold, move the oldest superseded lines to `archive/decisions.md`.
 - `STATUS.md`: a snapshot of verified capability, links to active tasks, integration blockers, and the coordinator's next action. A single task's current batch can live here. Its sections are fixed: rewrite one when it changes, cut what is no longer current, and add none.
 - `TESTING.md`: how to run the repeatable checks, what counts as evidence, and what the checks do not cover yet, never results or a list of every test.
 - `work/<task>.md`: one task ledger, in the template below. Link project constraints instead of copying them.
@@ -43,7 +43,11 @@ In the standard layout, records live under `.agents/`. Write a fact to the one r
 
 Without that layout, map these roles onto the repository's records; a standalone ledger still defaults to `.agents/work/<task>.md` and upkeep to `.agents/UPKEEP.md`. When the repository already documents architecture or contracts for contributors, such facts go there instead of `reference/`. User-facing documentation, such as the README and `docs/`, changes only as part of the product, through repo-docs when available. It never stores agent findings, plans, or status.
 
+A project file names a task and links its ledger; the ledger owns everything else about the task. In `PLAN.md`, a phase or scope area a task delivers is one line with the link. In `STATUS.md`, an Active tasks entry is the link, owner, and status. `DECISIONS.md` takes a task's choice only when it binds other work, and `TESTING.md` takes a task's check only once it is a repeatable project gate. If a project-file line would change whenever the ledger changes, it repeats the ledger: replace it with the link. [The artifact contract](references/artifact-contract.md) lists what each project file keeps.
+
 Move a task decision that becomes project-wide to `DECISIONS.md` and leave a link. Keep clones, caches, build output, datasets, and bulk captures out of `.agents/`: put them in an ignored scratch directory and record how to regenerate them.
+
+Root `AGENTS.md` must point to `.agents/`, so a model without this skill finds the records. With the first record, add the Project records section that `init` writes, copied from `scripts/lib/records.ts`; it names no task or status. To start the standard layout, run `scripts/continuity.ts init --project-root <absolute-root>` from this skill with Bun. It writes the missing templates, the pointer, and a `CLAUDE.md` that imports `AGENTS.md`, and never overwrites. Replace every template line with real content or "None."
 
 Read [the artifact contract](references/artifact-contract.md) before adopting or changing the standard layout, when the validator reports a problem, and when the user asks to clean up or shrink the records.
 
@@ -55,6 +59,8 @@ Brief workers through subagent-handoff when available. Workers return findings, 
 
 Keep a runnable next action and its prerequisites for each independent task. A blocked task or project priority must not stop unrelated work. Recheck shared files before writing and route ownership conflicts through the coordinator.
 
+A ledger travels with the branch or worktree doing its task. Link a new ledger from `STATUS.md` in the change that adds it, and change other project files in the change that merges the work, so each branch's records agree with its code.
+
 ## Deliver verified batches
 
 Choose a coherent result that advances acceptance. Split work when ownership, lifetime, risk, or proof differs. Run focused checks, then applicable integration or project gates. Reuse evidence only while its identities and assumptions hold. A worker's report or passing compilation does not establish integration or completion.
@@ -65,7 +71,7 @@ When progress stalls, keep the failing boundary and choose the cheapest observat
 
 ## Track upkeep
 
-`UPKEEP.md` lists upstream versions the ecosystem's package tool cannot see or explain: a downloaded binary or model, a submodule or vendored code, a version written in docs or code, and a package with a coupling or held pin the tool cannot know. Add the row in the change that introduces the item. Check upstream on an upkeep request and before a release or deployment. For any of these, read [upkeep](references/upkeep.md) first.
+`UPKEEP.md` lists anything the project must recheck over time that no package tool or CI reports, so an agent would not know to check it unless told: code, skills, or configuration copied from another project, a downloaded binary or model, a submodule, a version or compatibility claim written in docs or code, a package with a coupling or held pin the tool cannot know, and a dated external change such as an API sunset or an expiring certificate. Add the row in the change that introduces the item. Check upstream on an upkeep request, before a release or deployment, before changing files under a row's `Path`, and when the validator reports a row as stale. For any of these, read [upkeep](references/upkeep.md) first.
 
 ## Keep records current
 
@@ -75,9 +81,9 @@ Edit in place: replace the stale line instead of adding a newer one beside it. A
 
 Complete a task only when its acceptance checks and required integration pass or an authorized exception is recorded, carrying unresolved limitations into its risks. Complete the project only against its success conditions. Mark the ledger `complete`, or `dropped` when the work is no longer needed.
 
-Retire a closed ledger once its outcome is accepted or its drop is settled: move decisions later work must keep to `DECISIONS.md` and lasting facts to their home, remove its link from `STATUS.md`, then move the ledger and its folder to `archive/`. Retire your own task's ledger when you close it, and others during a catch-up or a requested cleanup, not during unrelated work. Delete a record only on request.
+Retire a closed ledger once its outcome is accepted or its drop is settled: move decisions later work must keep to `DECISIONS.md` and lasting facts to their home, remove or update every project-file link to it, then move the ledger and its folder to `archive/`. Retire your own task's ledger when you close it, and others during a catch-up or a requested cleanup, not during unrelated work. Delete a record only on request.
 
-When `.agents/` holds the standard layout or any ledger, resolve `scripts/continuity.ts` from this skill and run `validate --project-root <absolute-root>` with Bun. Fix errors in records the current work needs. A warning marks a record to clean up: do it when the record is yours or the request covers it, otherwise report it. Never bootstrap project files for the validator. Passing validation does not prove truthful progress.
+When `.agents/` holds any record, resolve `scripts/continuity.ts` from this skill and run `validate --project-root <absolute-root>` with Bun. Fix errors in records the current work needs. A warning marks a record to clean up: do it when the record is yours or the request covers it, otherwise report it. Never bootstrap project files for the validator. Passing validation does not prove truthful progress.
 
 ## Task ledger template
 

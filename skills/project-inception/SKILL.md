@@ -1,65 +1,60 @@
 ---
 name: project-inception
-description: Use when starting or substantially redefining a project whose goals, boundaries, feature choices, architecture, or proof of completion are not yet agreed. Do not use for a well-scoped implementation task in an established project.
-compatibility: Requires Bun to run the bundled bootstrap script.
+description: Use when starting a new project from scratch, or planning a large feature, rework, migration, or redesign, whose goals, scope, design, or proof of completion are not yet agreed. Do not use for a well-scoped task, or for long work that is already agreed; use project-continuity for that.
+compatibility: Requires Bun and the project-continuity skill.
 ---
 
 # Project inception
 
-Turn an underspecified project into an agreed, durable working contract before implementation expands.
+Agree with the user on what to build before implementation expands, and write each agreed answer into project-continuity's records as it is settled. Continuity owns the record format and keeps the records afterward; load it with this skill.
 
-## Establish the boundary
+## Choose the level
 
-1. Read the repository's instruction file and the smallest relevant set of existing plans, documentation, source entrypoints, and tests.
-2. Decide whether the repository already answers the consequential questions below. Do not repeat settled questions.
-3. For a new or lightly specified project, conduct focused decision rounds with the user. Cover only choices that would materially change the implementation:
-   - desired outcome, users, and observable success;
-   - included and excluded scope;
-   - platform and compatibility boundaries;
-   - features to keep, drop, replace, or defer;
-   - architecture, ownership, security, performance, and deployment constraints;
-   - evidence required before a phase or project is called complete;
-   - delivery and commit policy for autonomous work.
-4. In each round, ask every question that can be answered now. Number them, and give each concrete alternatives and a recommended answer the user can accept with "yes". If the evidence does not support a recommendation, say so. Hold questions that depend on an open answer for the next round. Look up facts instead of asking for them. Record only confirmed decisions. Keep unresolved choices visible rather than choosing silently.
-5. Do not begin broad implementation until the goal, exclusions, first milestone, and acceptance evidence are settled. Small read-only probes or prototypes are allowed when they answer a decision question.
+1. Read the repository's instruction file, its records under `.agents/` or its own tracker, and the smallest relevant set of docs, entrypoints, and tests.
+2. Decide the level by asking whether the work changes the project's goal, scope, or boundaries:
+   - **New project**, or a redesign or rework that changes them: project level. Write `PLAN.md`, `DECISIONS.md`, `STATUS.md`, `TESTING.md`, and `.agents/README.md`. When they do not exist, start them with continuity's `scripts/continuity.ts init --project-root <absolute-root>`.
+   - **Large feature, or a rework or redesign of one part**: work level. Write one ledger, `.agents/work/<task>.md`, in continuity's template, with research and design notes in `.agents/work/<task>/`. Without project files, the ledger stands alone; create none.
 
-## Create the durable project state
+   A project-level redesign also gets a ledger for each independently resumable workstream, and settles every active ledger against the new plan, rescoping or dropping it as continuity's catch-up describes.
+3. If the repository tracks plans or decisions another way, or the validator flags an older layout, ask the user once whether to move it to this layout before writing.
+4. Invoking this skill authorizes creating records at the chosen level. Before writing, name the files you will create or change in one line. Commits still need the user's permission.
 
-Reuse an existing project convention when it already owns the required state. For the standard project record suite, resolve `scripts/bootstrap.ts` relative to this file, run it with Bun, and pass the absolute repository root through `--project-root`. Run it only when the user asked for project records or accepts a one-line proposal to create them. Do not bootstrap a project suite solely for one standalone task.
+## Run decision rounds
 
-The script creates missing files without overwriting existing content. Fill the generated sections from repository evidence and confirmed user decisions:
+Cover only choices that would materially change the implementation, and skip what the records or repository already answer:
 
-- root `AGENTS.md`: stable repository rules and a short pointer to the work state;
-- root `CLAUDE.md`: only the line `@AGENTS.md`, so Claude Code reads the same rules; when one already exists, add that import instead of copying rules;
-- `.agents/PLAN.md`: end goal, scope, boundaries, phases, and success conditions;
-- `.agents/DECISIONS.md`: binding decisions and unresolved choices;
-- `.agents/STATUS.md`: verified project state, one current batch or linked active tasks, integration blockers, and the coordinator's next action;
-- `.agents/TESTING.md`: commands and evidence that prove progress;
-- `.agents/README.md`: fixed read order and maintenance rules;
+- At every level: desired outcome, users, and observable success; included and excluded scope; the evidence that closes a milestone; delivery and commit policy for autonomous work.
+- For a new project: platform and compatibility boundaries; features to keep, drop, replace, or defer; architecture, ownership, security, performance, and deployment constraints.
+- For a feature, rework, or redesign: what must keep working, such as users, data, APIs, and file formats; what is replaced, kept, or removed; rollout and migration; how to prove the new behavior matches the old where it should, with oracle-lab when relevant; how it ranks against active tasks, and whether done means merged or released.
 
-Preserve existing instructions and custom sections. Add missing standard sections instead of replacing the user's prose. Inception's plans, research, and findings stay under `.agents/`, and project-continuity decides which record holds each fact. User-facing docs, such as the README and `docs/`, change only as part of the product.
+In each round, ask every question that can be answered now. Number them, and give each concrete alternatives and a recommended answer the user can accept with "yes". If the evidence does not support a recommendation, say so. Hold questions that depend on an open answer for the next round. Look up facts instead of asking for them. Small read-only probes or prototypes are allowed when they answer a question. Do not begin broad implementation until the goal, exclusions, first milestone, and acceptance evidence are settled.
 
-Task ledgers are optional and coexist with these records. project-continuity owns when to create one, its template, and its lifecycle.
+## Write as you go
 
-## Keep the records bounded
+Write the records when you ask the first round, and update them after each answer, so an interrupted inception resumes like any other task. Record only confirmed answers. Keep each open question in the level's open-question section instead of choosing silently, and replace every template line with confirmed content or "Not decided; see <that section>."
 
-- Store current truth, not a transcript. Git owns history.
-- Replace stale status instead of appending daily entries.
-- Keep active or open choices future work must preserve in `DECISIONS.md`. Do
-  not record task completion there.
-- Put facts later work relies on in `.agents/reference/<subject>.md`, or in the
-  repository's contributor docs when it already documents architecture or
-  contracts there.
-- Keep commands and evidence rules in `TESTING.md`; put exact results in
-  evidence files under the task's `.agents/work/<task>/` and only current
-  failures in `STATUS.md`.
-- Keep stable goals and phase definitions in `PLAN.md`; do not use it as a task diary.
-- Preserve user-added sections. If a standard file becomes hard to scan, shorten repeated prose before splitting it.
+| Answer | Project level | Work level |
+| --- | --- | --- |
+| The ask and its source | `PLAN.md` Goal | `Request source`, `Goal` |
+| Observable success | `PLAN.md` Success conditions | `Acceptance checks` |
+| Scope, and what must keep working | `PLAN.md` Scope, Product boundaries | `Scope` |
+| Architecture and other constraints | `PLAN.md` Architecture boundaries | `Decisions` |
+| A choice later work must keep | a `DECISIONS.md` line | a ledger `Decisions` row; also a `DECISIONS.md` line only when it binds other work |
+| Evidence standard and checks | `TESTING.md` | `Acceptance checks`; `TESTING.md` once a check is a repeatable project gate |
+| First milestone and next step | `PLAN.md` Phases, `STATUS.md` Next action | `Current state`, with `Phase: definition` until the rounds end |
+| Open questions | `PLAN.md` Open planning questions, `DECISIONS.md` Open decisions | `Risks and unknowns` |
+| Delivery and commit policy | root `AGENTS.md` | root `AGENTS.md`, or the ledger's `Decisions` when it covers only this task |
+
+At work level with project files, link the ledger from `STATUS.md` Active tasks, and add a `PLAN.md` phase line only when the work is a planned phase or changes the success conditions. Project files name the work and link the ledger; continuity's "Give each fact one home" says what each keeps.
 
 ## Completion
 
-Inception is complete when the user has agreed to consequential boundaries and
-delivery policy, the chosen records have current content, each initial task has
-an owner and runnable next action, and the evidence standard defines what
-closes the first milestone. Do not create task files when project status
-already tracks the work adequately.
+Inception is complete when:
+
+- the user has agreed to the consequential boundaries and the delivery policy;
+- no template line or "Not decided" remains outside the open-question sections;
+- the first milestone, or the ledger's acceptance checks, name the evidence that closes it;
+- each initial task has an owner and a runnable next action;
+- continuity's validator passes.
+
+From then on, project-continuity governs the records.

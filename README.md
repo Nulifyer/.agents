@@ -19,8 +19,8 @@ Codex, GitHub Copilot, and OpenCode. Each skill lives in `skills/<name>/`, with 
 | [guget](skills/guget/SKILL.md) | Inspect, add, upgrade, and remove NuGet, npm, Go, Cargo, Python, and Maven dependencies with guget. |
 | [oracle-lab](skills/oracle-lab/SKILL.md) | Establish undocumented behavior through repeatable experiments. |
 | [powershell](skills/powershell/SKILL.md) | Write and run PowerShell commands and scripts that parse and report failures. |
-| [project-continuity](skills/project-continuity/SKILL.md) | Keep, clean up, and resume project records, task ledgers, and an upkeep table of pinned versions. |
-| [project-inception](skills/project-inception/SKILL.md) | Agree on a new project's goals, scope, architecture, and completion criteria. |
+| [project-continuity](skills/project-continuity/SKILL.md) | Keep, clean up, and resume project records, task ledgers, and an upkeep table of what to recheck over time that package tools miss. |
+| [project-inception](skills/project-inception/SKILL.md) | Agree on the goals, scope, design, and proof of completion for a new project or a large feature, rework, or redesign, and write them as project-continuity records. |
 | [repo-docs](skills/repo-docs/SKILL.md) | Write and place repository documentation: README, docs/, CONTRIBUTING, AGENTS.md, or a changelog. |
 | [repo-map](skills/repo-map/SKILL.md) | Find entrypoints, owners, tests, and conventions in an unfamiliar repository. |
 | [reverse-engineering](skills/reverse-engineering/SKILL.md) | Analyze artifacts, recover source, and reconstruct behavior using decompilation and compatibility evidence. |
