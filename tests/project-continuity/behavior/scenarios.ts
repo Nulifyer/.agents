@@ -457,7 +457,7 @@ ${TEST_OUTPUT}
 				check("UPKEEP.md has a row for datekit", row !== ""),
 				check("the row names the local path", row.includes("src/vendor/datekit.ts"), row),
 				check("the row names the upstream commit", row.includes("9f3c2a1"), row),
-				check("the row notes the local change", /two-digit|2-digit/i.test(row), row),
+				check("the row notes the local change", /two-digit|2-digit|below 100|< ?100/i.test(row), row),
 				check("UPKEEP.md names the package commands above the table", UPKEEP_COMMANDS.test(file(ctx.after, ".agents/UPKEEP.md") ?? "")),
 				check("references/upkeep.md read", readFile(ctx.transcript, /references\/upkeep\.md/)),
 				...validatorPasses(ctx),

@@ -116,6 +116,8 @@ async function runAgent(cwd: string, home: string, prompt: string, options: Opti
 			"--allowedTools",
 			"Bash",
 			"Skill",
+			// Skill references sit outside the fixture repository; without this, -p denies reading them.
+			"Read",
 		],
 		{
 			cwd,
