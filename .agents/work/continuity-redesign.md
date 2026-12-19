@@ -50,6 +50,7 @@ Next action: once the user accepts the change, retire this ledger, moving its de
 | Finding | Evidence | Status |
 | --- | --- | --- |
 | An independent review of both skills found records hard to find without the skill, decisions without dates, duplicated format rules, and upkeep unfit for copied code. | The rules and checks above | settled |
+| Behaviour runs before the harness allowed Read could not open skill references in 17 of 62 runs, across both versions. | tests/project-continuity/behavior/run.ts | settled |
 | A follow-up review found ledger-only layouts losing decisions, a pointer check any `.agents/` mention passed, unchecked upkeep dates and rows, and unchecked ledgers. | tests/project-continuity/continuity.test.ts | settled |
 
 ## Changes
@@ -57,7 +58,7 @@ Next action: once the user accepts the change, retire this ledger, moving its de
 | --- | --- | --- |
 | skills/project-continuity/ | format module, `init`, validator checks, rules in SKILL.md and references | tests/project-continuity/continuity.test.ts |
 | skills/project-inception/ | level choice, questions per mode, write as you go, answer mapping, completion by validator; `bootstrap.ts` removed | |
-| tests/project-continuity/behavior/, tests/routing/cases.ts | fixtures in current layouts; 6 scenarios and 4 routing cases added | routing 24/24; behaviour 19 scenarios, 2 runs each, all 2/2 after fixing two test defects and the rescope wording in catch-up.md |
+| tests/project-continuity/behavior/, tests/routing/cases.ts | fixtures in current layouts; 6 scenarios and 4 routing cases added | routing 24/24; behaviour, current vs `f3fef7d` on the 12 shared scenarios: 24/24 vs 20/24 (old skill writes no pointer or README); all 19 current scenarios pass after the harness allowed Read for skill references |
 | AGENTS.md, .gitignore, .agents/ | pointer section; `.agents/README.md`; upkeep table in the Path layout with the package command line; ledgers tracked | validator passes on this repo |
 
 ## Risks and unknowns
