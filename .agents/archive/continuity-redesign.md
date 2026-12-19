@@ -1,6 +1,6 @@
 # Continuity and inception redesign
 
-Status: active
+Status: complete
 Owner: nulifyer
 Repository: this skill collection
 Base: main
@@ -26,10 +26,10 @@ In: skills/project-continuity/, skills/project-inception/, tests/project-continu
 Out: a summary or query command, deferred until reading the files proves too costly.
 
 ## Current state
-Phase: verification
+Phase: accepted by nulifyer, 2026-12-19
 Dependencies: none
 Integration: committed on main
-Next action: once the user accepts the change, retire this ledger, moving its decisions to a new `DECISIONS.md`.
+Next action: none; decisions moved to `DECISIONS.md`.
 
 ## Decisions
 | Decision | Reason | Evidence |

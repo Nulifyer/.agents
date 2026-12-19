@@ -146,8 +146,10 @@ script also works when invoked from another directory.
 | `package.json`, `bun.lock` | Every skill's packages and the development tools, pinned to exact versions |
 | `downloads/<name>/` | Files a skill's setup downloads, such as the speech model. Git ignores the folder |
 | `.agents/README.md` | How to read and keep this collection's records, for agents without project-continuity |
+| `.agents/DECISIONS.md` | Design choices later changes to these skills must keep, one dated line each |
 | `.agents/UPKEEP.md` | What to recheck over time that no package tool reports, such as the speech models and the copied guget skill |
 | `.agents/work/` | Ledgers for work in progress on this collection |
+| `.agents/archive/` | Closed ledgers, read only for a question about past work |
 
 After setup, run the type check, the lint, and every test from the repository
 root:
