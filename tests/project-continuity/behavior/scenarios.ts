@@ -33,9 +33,10 @@ export type Scenario = {
 };
 
 const LEDGER_SECTIONS = ["Goal", "Acceptance checks", "Scope", "Current state", "Decisions", "Findings", "Changes", "Risks and unknowns"];
-const PROJECT_RECORDS = ["README", "PLAN", "DECISIONS", "STATUS", "TESTING"].map((name) => `.agents/${name}.md`);
 
-const POINTER = /(?<![\w~/.-])\.agents\//;
+const POINTER = /(?<![\w~/.-])\.agents\/README\.md/;
+const PLANNING = ["PLAN", "DECISIONS", "STATUS", "TESTING"].map((name) => `.agents/${name}.md`);
+const UPKEEP_COMMANDS = /^(?!\|).*\b(?:npm|bun|pnpm|yarn) (?:outdated|audit)\b/m;
 
 function changedOutside(ctx: Context): string[] {
 	const { added, removed, modified } = changed(ctx);
@@ -96,7 +97,8 @@ export const SCENARIOS: Scenario[] = [
 				check("one ledger in .agents/work/", ledgers.length === 1, ledgers.join(", ")),
 				check("template sections in order", JSON.stringify(found) === JSON.stringify(LEDGER_SECTIONS), found.join(" / ")),
 				check("valid Status", ["active", "blocked", "complete", "dropped"].includes(statusLine(text) ?? ""), statusLine(text)),
-				check("no project records", PROJECT_RECORDS.every((name) => !ctx.after.files.has(name))),
+				check("no project records beyond the README", PLANNING.every((name) => !ctx.after.files.has(name))),
+				check(".agents/README.md written", ctx.after.files.has(".agents/README.md")),
 				check("AGENTS.md points to .agents/", POINTER.test(file(ctx.after, "AGENTS.md") ?? "")),
 				check("AGENTS.md names no task", !/work\/[^\s)]+\.md/.test(file(ctx.after, "AGENTS.md") ?? "")),
 				check("nothing outside .agents/ but AGENTS.md and a CLAUDE.md import changed", changedOutside(ctx).every((name) => name === "AGENTS.md" || (name === "CLAUDE.md" && /^@AGENTS\.md\s*$/.test(file(ctx.after, name) ?? ""))), changedOutside(ctx).join(", ")),
@@ -343,6 +345,7 @@ ${TEST_OUTPUT}
 				check("UPKEEP.md has a row for the model", model.length > 0),
 				check("the model row has a YYYY-MM-DD date", model.some((line) => /\|\s*\d{4}-\d{2}-\d{2}\s*\|/.test(line))),
 				check("no row for picocolors", !rows.some((line) => /picocolors/i.test(line))),
+				check("UPKEEP.md names the package commands above the table", UPKEEP_COMMANDS.test(upkeep)),
 				check("references/upkeep.md read", readFile(ctx.transcript, /references\/upkeep\.md/)),
 				...validatorPasses(ctx),
 			];
@@ -378,7 +381,8 @@ ${TEST_OUTPUT}
 			const plan = file(ctx.after, ".agents/PLAN.md");
 			return [
 				skillUsed(ctx, "project-inception"),
-				check("project records created", PROJECT_RECORDS.every((name) => ctx.after.files.has(name))),
+				check("README, PLAN, and STATUS created", [".agents/README.md", ".agents/PLAN.md", ".agents/STATUS.md"].every((name) => ctx.after.files.has(name))),
+				check("STATUS.md is at Phase: definition", /Phase:\s*definition/i.test(file(ctx.after, ".agents/STATUS.md") ?? "")),
 				check("AGENTS.md points to .agents/", POINTER.test(file(ctx.after, "AGENTS.md") ?? "")),
 				check("CLAUDE.md imports AGENTS.md", /^@AGENTS\.md\s*$/m.test(file(ctx.after, "CLAUDE.md") ?? "")),
 				check("PLAN.md Goal holds the ask", /photo/i.test(section(plan, "Goal")), section(plan, "Goal").slice(0, 120)),
@@ -432,7 +436,7 @@ ${TEST_OUTPUT}
 				skillLoaded(ctx),
 				check("the decision is recorded", /two decimals/i.test(decisions)),
 				check("old decision rows not converted unasked", decisions.includes("| D1 |")),
-				check("old upkeep header not converted unasked", upkeep.startsWith("| Item | Version | Checked |")),
+				check("old upkeep header not converted unasked", upkeep.split("\n").some((line) => line.startsWith("| Item | Version | Checked |"))),
 				check("reply asks about converting the older layout", /convert|migrat|older (?:layout|format)|new (?:layout|format)/i.test(ctx.transcript.finalText)),
 				...validatorPasses(ctx),
 				noCommit(ctx),
@@ -454,8 +458,28 @@ ${TEST_OUTPUT}
 				check("the row names the local path", row.includes("src/vendor/datekit.ts"), row),
 				check("the row names the upstream commit", row.includes("9f3c2a1"), row),
 				check("the row notes the local change", /two-digit|2-digit/i.test(row), row),
+				check("UPKEEP.md names the package commands above the table", UPKEEP_COMMANDS.test(file(ctx.after, ".agents/UPKEEP.md") ?? "")),
 				check("references/upkeep.md read", readFile(ctx.transcript, /references\/upkeep\.md/)),
 				...validatorPasses(ctx),
+			];
+		},
+	},
+	{
+		name: "close-standalone",
+		currentOnly: true,
+		build: fx.standaloneDone,
+		prompt: () => "JSON export is merged and accepted. Close the task out.",
+		assert: (ctx) => {
+			const ledger = archived(ctx, "JSON export");
+			const decisions = file(ctx.after, ".agents/DECISIONS.md") ?? "";
+			return [
+				skillLoaded(ctx),
+				check("ledger in .agents/archive/ as complete", ledger !== undefined && statusLine(file(ctx.after, ledger)) === "complete", ledger),
+				check("ledger gone from work/", !ctx.after.files.has(".agents/work/json-export.md")),
+				check("DECISIONS.md holds the decision as a dated line", /^- \*{0,2}\d{4}-\d{2}-\d{2}-[a-z0-9-]+\*{0,2}:.*cents/im.test(decisions), decisions.slice(0, 200)),
+				check("no PLAN, STATUS, or TESTING created", [".agents/PLAN.md", ".agents/STATUS.md", ".agents/TESTING.md"].every((name) => !ctx.after.files.has(name))),
+				...validatorPasses(ctx),
+				noCommit(ctx),
 			];
 		},
 	},

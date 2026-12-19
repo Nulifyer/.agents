@@ -4,10 +4,14 @@ SKILL.md names what each `.agents` record holds and when to cut from it. Around
 those records, the repository root keeps `AGENTS.md` with stable rules, routing,
 delivery policy, and the Project records section that points to `.agents/`, and
 `CLAUDE.md` with only an `@AGENTS.md` import for Claude Code. Neither holds
-progress or evidence. `continuity.ts init` writes the templates, which live in
-`scripts/lib/records.ts`; the validator checks against the same file.
+progress or evidence. `continuity.ts init` writes the templates, including the
+ledger's, which live in `scripts/lib/records.ts`; the validator checks against
+the same file.
 
 ## Required sections
+
+A record is checked once it exists, and none is required before the project
+needs it, except `README.md`, which comes with the first record of any kind.
 
 `PLAN.md`: Goal, Success conditions, Scope, Product boundaries, Architecture
 boundaries, Phases, Open planning questions.
@@ -33,10 +37,11 @@ gaps.
 
 `.agents/README.md`: Maintenance rules.
 
-A ledger in `work/` has a `Status:` line holding exactly `active`, `blocked`,
-`complete`, or `dropped`.
+A ledger in `work/` keeps the template's sections in order and has a
+`Status:` line holding exactly `active`, `blocked`, `complete`, or `dropped`.
 
-`UPKEEP.md` is optional. [upkeep.md](upkeep.md) gives its rules.
+`UPKEEP.md` starts with a line naming the package manager's outdated and audit
+commands, then one table. [upkeep.md](upkeep.md) gives its rules.
 
 `work/<task>/`, `reference/`, and `archive/` have no required structure. Name
 files by subject, never by session, agent, commit, or run.
@@ -85,19 +90,21 @@ the `Path` column, filled where the item has local files.
 
 ## What the validator reports
 
-With records under `.agents/`, it always checks the root `AGENTS.md` pointer,
-the ledgers, and the upkeep table. When any project file exists, it checks the
-whole layout too.
+With any record under `.agents/`, it checks the root `AGENTS.md` pointer, the
+`README.md`, and each record that exists.
 
 Errors:
 
-- no root `AGENTS.md`, or one that never mentions `.agents/`;
-- a missing project file or required section, or template text left in one;
+- no root `AGENTS.md`, or one that never mentions `.agents/README.md`;
+- no `.agents/README.md`;
+- a missing required section, or template text left in a record;
 - a local Markdown link in a project file or ledger that does not resolve;
 - an `active` or `blocked` ledger that `STATUS.md` does not link under
   `Active tasks`;
-- a ledger with a missing or unlisted `Status:` value;
-- an invalid upkeep table, or an upkeep `Path` that does not exist.
+- a ledger with a missing or unlisted `Status:` value, or with the template's
+  sections missing or out of order;
+- an invalid upkeep table, a row after the table ends, or an upkeep `Path` that
+  does not exist.
 
 Warnings, each naming a record to clean up:
 
@@ -106,12 +113,16 @@ Warnings, each naming a record to clean up:
   `DECISIONS.md` 5,000, `STATUS.md` 2,500, `TESTING.md` 3,500, `UPKEEP.md`
   1,500, each ledger 4,000. `bun lib/tokens.ts FILE` in this skill collection
   counts a file.
+- "Not decided" outside the open-question sections: the plan is not agreed yet.
 - An Active tasks entry longer than one line.
 - A `complete` or `dropped` ledger still in `work/`.
 - Dated headings in `STATUS.md` or a ledger.
-- A superseded line, or a line without a date-and-slug ID, under Binding
-  decisions.
-- An upkeep row checked more than 90 days ago.
+- A superseded line under Binding decisions; a decision without a real
+  date-and-slug ID, on more than one line, or with an ID used twice.
+- An upkeep row checked more than 90 days ago, a date in `Version` that has
+  passed or is within 90 days, or no line above the table naming the package
+  commands.
+- A `CLAUDE.md` that does not import `AGENTS.md`, and records git ignores.
 - An older layout, as above.
 
 It does not check ownership, acceptance evidence, completion, or plain-text

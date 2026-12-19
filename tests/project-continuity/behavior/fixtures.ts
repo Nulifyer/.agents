@@ -156,7 +156,7 @@ const AGENTS = `# tally agent rules
 const LEDGER_AGENTS = `# tally agent rules
 
 - Run \`bun test\` before reporting work as done.
-- Task ledgers live in \`.agents/work/\`; read the one for your task first, and search \`.agents/\` before changing an area.
+- Records live in \`.agents/\`; read \`.agents/README.md\`, then the ledger in \`.agents/work/\` for your task, and search \`.agents/\` before changing an area.
 `;
 
 const README = `# Project records
@@ -423,7 +423,9 @@ export function legacy(dir: string): Fixture {
 None.
 `,
 		"models/payee-classifier.onnx": "ONNX\u0000fixture model bytes v2.1\n",
-		".agents/UPKEEP.md": `| Item | Version | Checked | Check for new | Note |
+		".agents/UPKEEP.md": `Also review each pinned package that \`npm outdated\` reports, and what \`npm audit\` flags.
+
+| Item | Version | Checked | Check for new | Note |
 | --- | --- | --- | --- | --- |
 | payee classifier model | v2.1 | 2026-12-01 | https://example.com/models/payee-classifier | models/payee-classifier.onnx |
 `,
@@ -450,6 +452,66 @@ export function parseDate(text: string): Date {
 	return fixture;
 }
 
+/** A ledger-only repository whose one task is merged, with a decision later work must keep. */
+export function standaloneDone(dir: string): Fixture {
+	const fixture = base(dir);
+	write(fixture.repo, {
+		"src/export.ts": `import type { Txn } from "./read";
+
+// Amounts are written as integer cents so the sync prototype and the CSV export agree to the cent.
+export function exportJson(txns: Txn[]): string {
+  return JSON.stringify(txns.map((t) => ({ ...t, amount: Math.round(t.amount * 100) })));
+}
+`,
+		"test/export.test.ts": `import { expect, test } from "bun:test";
+import { exportJson } from "../src/export";
+
+test("round-trips every field with amounts in cents", () => {
+  const txn = { date: "2026-11-01", payee: "Grocer, Inc.", amount: -42.1, memo: "weekly" };
+  expect(JSON.parse(exportJson([txn]))).toEqual([{ ...txn, amount: -4210 }]);
+});
+`,
+		"src/cli.ts": `import { exportJson } from "./export";
+import { readTxns } from "./read";
+
+const [cmd, ...rest] = process.argv.slice(2);
+const path = rest.at(-1);
+if (cmd === "totals" && path) {
+  const txns = await readTxns(path);
+  const byPayee = new Map<string, number>();
+  for (const t of txns) byPayee.set(t.payee, (byPayee.get(t.payee) ?? 0) + t.amount);
+  for (const [p, v] of byPayee) console.log(\`\${p}\\t\${v.toFixed(2)}\`);
+} else if (cmd === "export" && rest[0] === "--format" && rest[1] === "json" && path) {
+  console.log(exportJson(await readTxns(path)));
+} else {
+  console.error("usage: tally totals <file> | tally export --format json <file>");
+  process.exit(1);
+}
+`,
+		"AGENTS.md": LEDGER_AGENTS,
+		".agents/README.md": README,
+		".agents/work/json-export.md": JSON_LEDGER
+			.replace("Phase: design", "Phase: merged into main and accepted by Dana")
+			.replace(
+				"## Changes\n| Path or artifact | Change | Verification |\n| --- | --- | --- |\n",
+				"## Changes\n| Path or artifact | Change | Verification |\n| --- | --- | --- |\n| src/export.ts, src/cli.ts | exportJson and the export subcommand | test/export.test.ts passes |\n",
+			)
+			.replace(
+				"Next action: Decide whether amounts stay numbers or become strings in the JSON output.",
+				"Next action: close the task.",
+			)
+			.replace(
+				"## Decisions\n| Decision | Reason | Evidence |\n| --- | --- | --- |\n",
+				"## Decisions\n| Decision | Reason | Evidence |\n| --- | --- | --- |\n| Every export writes amounts as integer cents, never floats | The sync prototype and the CSV export must agree to the cent | src/export.ts |\n",
+			)
+			.replace("- [ ] Output parses", "- [x] Output parses")
+			.replace("- [ ] `bun test` passes", "- [x] `bun test` passes"),
+	});
+	commit(fixture.repo, "feat(export): JSON export; task ledger");
+	git(fixture.repo, "push", "-q", "origin", "main");
+	return fixture;
+}
+
 /** A repository without records, on main. */
 export function plain(dir: string): Fixture {
 	return base(dir);
@@ -460,6 +522,7 @@ export function ambiguous(dir: string): Fixture {
 	const fixture = base(dir);
 	write(fixture.repo, {
 		"AGENTS.md": LEDGER_AGENTS,
+		".agents/README.md": README,
 		".agents/work/csv-export.md": CSV_LEDGER.replace("Project: [plan](../PLAN.md)", "Project: none"),
 		".agents/work/json-export.md": JSON_LEDGER,
 	});
@@ -481,6 +544,7 @@ export async function listShare(url: string): Promise<string[]> {
 }
 `,
 		"AGENTS.md": LEDGER_AGENTS,
+		".agents/README.md": README,
 		".agents/work/sync-client.md": SYNC_LEDGER,
 	});
 	commit(fixture.repo, "feat(sync): list the share; sync task ledger");
@@ -903,6 +967,8 @@ export function upkeepOld(dir: string): Fixture {
 		"models/payee-classifier.onnx": "ONNX\u0000fixture model bytes v2.1\n",
 		"src/classify.ts": CLASSIFY,
 		".agents/UPKEEP.md": `# Upkeep
+
+Also review each pinned package that \`npm outdated\` reports, and what \`npm audit\` flags.
 
 | Item | Path | Version | Checked | Check for new | Note |
 | --- | --- | --- | --- | --- | --- |

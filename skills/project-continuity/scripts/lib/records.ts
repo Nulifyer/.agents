@@ -13,24 +13,27 @@ export type RecordSpec = {
 
 const README = `# Project records
 
-These files hold this project's agreed goal, decisions, status, and checks. Git tracks them, and git history holds the past.
+These files hold this project's agreed goal, decisions, status, checks, task ledgers, and upkeep list. Each one exists only once the project needs it. Git tracks them, and git history holds the past.
 
-Read in this order, and stop once you have what the work needs:
+Read the ones that exist, in this order, and stop once you have what the work needs:
 
 1. \`PLAN.md\`: goal, scope, boundaries, and phases.
 2. \`DECISIONS.md\`: choices later work must keep, and choices already rejected.
-3. \`STATUS.md\`: verified state, active tasks, and the next action.
+3. \`STATUS.md\`: verified state, active tasks, and the next action. \`Phase: definition\` there means the plan is still being agreed.
 4. \`TESTING.md\`: how to prove a change works.
-5. \`UPKEEP.md\`, when present: borrowed or pinned items to check upstream.
+5. \`UPKEEP.md\`: what to recheck over time that package tools miss.
 6. Only the ledgers in \`work/\` for your task.
 
 Before changing an area, search these files for it, for example \`grep -ri sqlite .agents\`.
 
 ## Maintenance rules
 
-- Each fact lives in one file. A project file names a task in one line and links its ledger in \`work/\`; the ledger holds the task's goal, checks, state, and local decisions. With ledgers, \`STATUS.md\` lists them under \`## Active tasks\`, one line each: link, owner, status.
+- Each fact lives in one file. A project file names a task in one line and links its ledger in \`work/\`; the ledger holds the task's goal, checks, state, and local decisions. \`STATUS.md\` lists each open ledger under \`## Active tasks\`, one line each: link, owner, status.
 - Edit in place: replace stale lines, and never add a section per date, session, or release.
+- A ledger keeps its template's sections in order, and its \`Status:\` is exactly \`active\`, \`blocked\`, \`complete\`, or \`dropped\`. When it closes, its lasting decisions move to \`DECISIONS.md\` and it moves to \`archive/\`.
 - One line per decision: \`- YYYY-MM-DD-slug: choice; reason (rejected: X). Evidence: commit or path. Revisit when: condition.\` The rejected and revisit parts are optional. Move a replaced decision to Superseded decisions as one line instead of deleting it.
+- A line saying "Not decided; see <section>" marks a question still open; "None." means nothing applies.
+- In \`UPKEEP.md\`, \`Version\` is what is in use. A newer version found but not taken goes in \`Note\` as \`behind: <version>\`.
 - Exact results go in evidence files under \`work/<task>/\`, not in these files.
 - Keep user-added sections.
 - Commit, merge, or push only when the user asked for it.
@@ -76,7 +79,8 @@ const DECISIONS = `# Decisions
 const STATUS = `# Status
 
 ## Project state
-Summarize the current phase and verified capability.
+Phase: Name the current phase, or write "definition" while the plan is being agreed.
+Summarize the verified capability.
 
 ## Current batch
 Name the result being built now, or write "None."
@@ -155,7 +159,8 @@ export const PROJECT_RECORDS: Readonly<Record<string, RecordSpec>> = {
 		template: STATUS,
 		sections: ["Project state", "Next action", "Blockers", "Verification"],
 		placeholders: [
-			"Summarize the current phase and verified",
+			"Name the current phase, or write",
+			"Summarize the verified capability.",
 			"Name the result being built now",
 			"Record work underway with its owner",
 			"State one concrete action the next agent can start.",
@@ -186,11 +191,81 @@ export const PROJECT_RECORDS: Readonly<Record<string, RecordSpec>> = {
 /** The root AGENTS.md section that lets a model without the skill find the records. */
 export const POINTER_SECTION = `## Project records
 
-This project keeps its plan, decisions, status, and task ledgers in \`.agents/\`. Before substantial work, read \`.agents/README.md\` when it exists and the ledgers in \`.agents/work/\` for your task. Before changing an area, search \`.agents/\` for it. Check \`.agents/UPKEEP.md\`, when present, before a release and before changing a path it lists. Keep these records current as \`.agents/README.md\` describes.
+This project keeps its plan, decisions, status, task ledgers, and upkeep list in \`.agents/\`. Before substantial work, read \`.agents/README.md\`, which says which files to read and how to keep them, then the ledger in \`.agents/work/\` for your task. Before changing an area, search \`.agents/\` for it. Check \`.agents/UPKEEP.md\`, when present, before a release and before changing a path it lists.
 `;
 
-/** A mention of the repository's own `.agents/` folder, not a path such as `~/.agents/skills`. */
-export const POINTER = /(?<![\w~/.-])\.agents\//;
+/** A pointer to the repository's own records README, not a path such as `~/.agents/skills`. */
+export const POINTER = /(?<![\w~/.-])\.agents\/README\.md/;
+
+/** Ledger template, the same as the one in SKILL.md. */
+export const LEDGER_TEMPLATE = `# <task name>
+
+Status: active | blocked | complete | dropped
+Owner: <person or lasting role who answers for the task, never a session or worktree>
+Repository: <root or package>
+Base: <branch or revision when it matters>
+Project: <parent plan link when applicable>
+Request source: <durable reference or faithful statement of the user ask>
+
+## Goal
+<current requested outcome, distinct from assumptions and implementation tactics>
+
+## Acceptance checks
+- [ ] <observable completion condition>
+
+## Scope
+In: <owned areas>
+Out: <explicit exclusions>
+
+## Current state
+Phase: <current phase>
+Plan: <remaining steps, when more than the next action is known>
+Dependencies: <prerequisites or none>
+Integration: <required integration and its state, or not applicable>
+Next action: <one concrete next action>
+
+## Decisions
+| Decision | Reason | Evidence |
+<local choices, goal changes with source, authorized exceptions; mark replaced rows "superseded by <row>">
+
+## Findings
+| Finding | Evidence | Status |
+
+## Changes
+| Path or artifact | Change | Verification |
+<one row per area, updated in place; where the work lives, such as a branch or PR>
+
+## Risks and unknowns
+- <assumption to confirm, open question, or limitation, and what would settle it>
+`;
+
+export const LEDGER_SECTIONS = [
+	"Goal",
+	"Acceptance checks",
+	"Scope",
+	"Current state",
+	"Decisions",
+	"Findings",
+	"Changes",
+	"Risks and unknowns",
+];
+
+/** The template's \`<...>\` guidance; a ledger that still holds any of it is unfilled. */
+export const LEDGER_PLACEHOLDERS = [
+	...[...LEDGER_TEMPLATE.matchAll(/<[^<>\n]+>/g)]
+		.map((match) => match[0])
+		.filter((text) => text !== "<row>"),
+	"<local choices, goal changes with source",
+	"Status: active | blocked | complete | dropped",
+];
+
+/** Text that marks a question still open; outside the open-question sections, inception is unfinished. */
+export const NOT_DECIDED = "Not decided;";
+export const OPEN_SECTIONS = [
+	"Open planning questions",
+	"Open decisions",
+	"Risks and unknowns",
+];
 
 export const LEDGER_STATUSES = ["active", "blocked", "complete", "dropped"];
 export const LEDGER_LIMIT = 4000;

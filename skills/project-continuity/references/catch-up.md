@@ -15,7 +15,7 @@ Use this for an old thread, branch, PR, or ledger. Its records describe the past
 
    - **Done:** the outcome exists, whoever built it. Mark the ledger `complete`.
    - **Drop:** the work is no longer relevant. Mark the ledger `dropped`.
-   - **Rescope:** part is done elsewhere, obsolete, or must fit newer code. Rewrite or remove those scope items and acceptance checks, keep the rest of the goal, and propose any new design before code that depends on it.
+   - **Rescope:** part is done elsewhere, obsolete, or must fit newer code. Rewrite or remove those scope items and acceptance checks to match the base, even before the branch takes it in, keep the rest of the goal, and propose any new design before code that depends on it.
    - **Continue:** the work still fits as recorded.
 
 4. Record the outcome with its evidence in the ledger's `Decisions`, and update project status and next actions. Done and Drop close the ledger, so retire it in the same pass, as the skill's Keep records current section describes.

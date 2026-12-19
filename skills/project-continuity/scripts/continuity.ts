@@ -16,8 +16,13 @@ import {
 	ACTIVE_TASK_ENTRY_LIMIT,
 	DECISION_ID,
 	LEDGER_LIMIT,
+	LEDGER_PLACEHOLDERS,
+	LEDGER_SECTIONS,
 	LEDGER_STATUSES,
+	LEDGER_TEMPLATE,
 	LEGACY_UPKEEP_COLUMNS,
+	NOT_DECIDED,
+	OPEN_SECTIONS,
 	POINTER,
 	POINTER_SECTION,
 	PROJECT_RECORDS,
@@ -38,8 +43,11 @@ type Report = { errors: string[]; warnings: string[] };
 const USAGE = `usage: continuity.ts <command> --project-root <directory>
 
 commands:
-  validate  check the records under .agents/
-  init      create the missing project records, the AGENTS.md pointer, and CLAUDE.md`;
+  validate                    check the records under .agents/
+  init [RECORD...] [--ledger NAME]
+                              create .agents/README.md, the AGENTS.md pointer, and CLAUDE.md,
+                              plus each named project record (PLAN, DECISIONS, STATUS, TESTING)
+                              and a ledger at .agents/work/NAME.md; never overwrites`
 
 // Lines outside fenced code blocks, with their 1-based line numbers.
 function proseLines(text: string): { line: string; number: number }[] {
@@ -191,26 +199,68 @@ function datedHeadings(file: string, text: string): string[] {
 	];
 }
 
+function plural(count: number, word: string, many = `${word}s`): string {
+	return `${count} ${count === 1 ? word : many}`;
+}
+
+/** Lines that still say "Not decided" outside the sections meant for open questions. */
+function undecided(file: string, text: string): string[] {
+	let section = "";
+	const lines: number[] = [];
+	for (const { line, number } of proseLines(text)) {
+		const heading = /^##[\t ]+(.+?)[\t ]*$/.exec(line)?.[1];
+		if (heading) section = heading;
+		else if (line.includes(NOT_DECIDED) && !OPEN_SECTIONS.includes(section))
+			lines.push(number);
+	}
+	if (lines.length === 0) return [];
+	return [
+		`${file}: ${plural(lines.length, "line")} outside the open-question sections ${lines.length === 1 ? "says" : "say"} "${NOT_DECIDED.replace(/;$/, "")}" (line ${lines.join(", ")}); the plan is not agreed until they hold confirmed content`,
+	];
+}
+
+function decisionId(entry: { text: string }): string | undefined {
+	const id = DECISION_ID.exec(
+		entry.text.replace(LIST_ITEM, "").replace(/^\*\*/, ""),
+	)?.[0];
+	return id && isDate(id.slice(0, 10)) ? id : undefined;
+}
+
 function validateDecisions(text: string): string[] {
 	const file = ".agents/DECISIONS.md";
 	const warnings: string[] = [];
-	const entries = sectionEntries(text, "Binding decisions").filter(
-		(entry) => !/^\s*(?:[-*+]|\d+[.)])\s+none\b/i.test(entry.text),
-	);
-	const superseded = entries.filter((entry) => /superseded/i.test(entry.text));
+	const notNone = (entry: { text: string }) =>
+		!/^\s*(?:[-*+]|\d+[.)])\s+none\b/i.test(entry.text);
+	const binding = sectionEntries(text, "Binding decisions").filter(notNone);
+	const replaced = sectionEntries(text, "Superseded decisions").filter(notNone);
+	const all = [...binding, ...replaced];
+	const lines = (entries: { number: number }[]) =>
+		entries.map((entry) => entry.number).join(", ");
+	const superseded = binding.filter((entry) => /superseded/i.test(entry.text));
 	if (superseded.length > 0)
 		warnings.push(
-			`${file}: ${superseded.length} row${superseded.length === 1 ? "" : "s"} under Binding decisions marked superseded (line ${superseded.map((entry) => entry.number).join(", ")}); move ${superseded.length === 1 ? "it" : "them"} under Superseded decisions, one line each`,
+			`${file}: ${plural(superseded.length, "row")} under Binding decisions marked superseded (line ${lines(superseded)}); move ${superseded.length === 1 ? "it" : "them"} under Superseded decisions, one line each`,
 		);
-	const unnamed = entries.filter(
-		(entry) =>
-			entry.row ||
-			!DECISION_ID.test(entry.text.replace(LIST_ITEM, "").replace(/^\*\*/, "")),
-	);
+	const unnamed = all.filter((entry) => entry.row || !decisionId(entry));
 	if (unnamed.length > 0)
 		warnings.push(
-			`${file}: ${unnamed.length} binding decision${unnamed.length === 1 ? "" : "s"} not written as '- YYYY-MM-DD-slug: ...' (line ${unnamed.map((entry) => entry.number).join(", ")}); if this is an older layout, ask the user before converting it`,
+			`${file}: ${plural(unnamed.length, "decision")} not written as '- YYYY-MM-DD-slug: ...' with a real date (line ${lines(unnamed)}); if this is an older layout, ask the user before converting it`,
 		);
+	const wrapped = all.filter((entry) => entry.lines > 1);
+	if (wrapped.length > 0)
+		warnings.push(
+			`${file}: ${plural(wrapped.length, "decision")} ${wrapped.length === 1 ? "spans" : "span"} more than one line (line ${lines(wrapped)}); keep each on one line so grep returns it whole`,
+		);
+	const seen = new Map<string, number[]>();
+	for (const entry of all) {
+		const id = decisionId(entry);
+		if (id) seen.set(id, [...(seen.get(id) ?? []), entry.number]);
+	}
+	for (const [id, at] of seen)
+		if (at.length > 1)
+			warnings.push(
+				`${file}: decision ID ${id} is used more than once (line ${at.join(", ")}); give each decision its own slug`,
+			);
 	return warnings;
 }
 
@@ -224,7 +274,11 @@ async function ledgerFiles(state: string): Promise<string[]> {
 }
 
 function ledgerStatus(text: string): string | undefined {
-	return /^Status:[\t ]*(.*?)[\t ]*\r?$/m.exec(text)?.[1];
+	for (const { line } of proseLines(text)) {
+		const status = /^Status:[\t ]*(.*?)[\t ]*$/.exec(line)?.[1];
+		if (status !== undefined) return status;
+	}
+	return undefined;
 }
 
 function validateLedger(name: string, text: string): Report {
@@ -244,11 +298,30 @@ function validateLedger(name: string, text: string): Report {
 		warnings.push(
 			`${file}: Status is ${status} but the ledger is still in work/; retire it to .agents/archive/`,
 		);
+	const found = proseLines(text)
+		.map(({ line }) => /^##[\t ]+(.+?)[\t ]*$/.exec(line)?.[1])
+		.filter((heading): heading is string => LEDGER_SECTIONS.includes(heading ?? ""));
+	const missing = LEDGER_SECTIONS.filter((section) => !found.includes(section));
+	if (missing.length > 0)
+		errors.push(
+			`${file}: missing ${missing.map((section) => `'## ${section}'`).join(", ")}; ledgers keep the template's sections`,
+		);
+	else if (found.join("|") !== LEDGER_SECTIONS.join("|"))
+		errors.push(
+			`${file}: sections out of the template's order (${LEDGER_SECTIONS.join(", ")})`,
+		);
+	for (const placeholder of new Set(LEDGER_PLACEHOLDERS))
+		if (text.includes(placeholder))
+			errors.push(`${file}: replace template text '${placeholder}'`);
 	const tokens = estimateTokens(text);
 	if (tokens > LEDGER_LIMIT)
 		warnings.push(overLimit(file, tokens, LEDGER_LIMIT));
-	warnings.push(...datedHeadings(file, text));
+	warnings.push(...datedHeadings(file, text), ...undecided(file, text));
 	return { errors, warnings };
+}
+
+function daysUntil(value: string): number {
+	return -daysSince(value);
 }
 
 function validateUpkeep(text: string, root: string): Report {
@@ -278,14 +351,32 @@ function validateUpkeep(text: string, root: string): Report {
 			`${file}: older table layout without a Path column; ask the user before converting it to '| ${UPKEEP_COLUMNS.join(" | ")} |'`,
 		);
 	}
+	if (
+		!lines
+			.slice(0, header)
+			.some((line) => line.trim() && !line.trim().startsWith("#"))
+	)
+		warnings.push(
+			`${file}: no line above the table names the package manager's outdated and audit commands, such as \`npm outdated\` and \`npm audit\`; add one so pinned packages get reviewed too`,
+		);
 	if (!TABLE_SEPARATOR.test(lines[header + 1] ?? ""))
 		errors.push(`${file}: the table header needs a separator row`);
 	const at = (name: string) => columns.indexOf(name);
+	let ended = false;
 	for (let index = header + 2; index < lines.length; index++) {
 		const line = lines[index] ?? "";
-		if (!line.trim().startsWith("|")) break;
-		const cells = tableCells(line);
 		const where = `${file}:${index + 1}`;
+		if (!line.trim().startsWith("|")) {
+			ended = true;
+			continue;
+		}
+		if (ended) {
+			errors.push(
+				`${where}: table row after the table ended; keep every row in one table with no blank lines`,
+			);
+			break;
+		}
+		const cells = tableCells(line);
 		if (cells.length !== columns.length) {
 			errors.push(
 				`${where}: row has ${cells.length} cells, expected ${columns.length}`,
@@ -301,6 +392,20 @@ function validateUpkeep(text: string, root: string): Report {
 			warnings.push(
 				`${where}: Checked ${checked} is ${daysSince(checked)} days old; check it again as references/upkeep.md describes`,
 			);
+		for (const [date] of (cells[at("Version")] ?? "").matchAll(
+			/\b\d{4}-\d{2}-\d{2}\b/g,
+		)) {
+			if (!isDate(date)) continue;
+			const days = daysUntil(date);
+			if (days < 0)
+				warnings.push(
+					`${where}: the date ${date} in Version has passed; act on it or update the row`,
+				);
+			else if (days <= UPKEEP_STALE_DAYS)
+				warnings.push(
+					`${where}: the date ${date} in Version is ${plural(days, "day")} away; plan for it`,
+				);
+		}
 		const paths = at("Path") < 0 ? "" : (cells[at("Path")] ?? "");
 		for (const item of paths.split(",")) {
 			const local = item.trim().replace(/^`|`$/g, "");
@@ -348,11 +453,11 @@ function validateStatus(
 		);
 		if (long.length > 0)
 			warnings.push(
-				`${file}: ${long.length} Active tasks entr${long.length === 1 ? "y is" : "ies are"} longer than one line (line ${long.map((entry) => entry.number).join(", ")}); keep the link, owner, and status, and leave the rest to the ledger`,
+				`${file}: ${plural(long.length, "Active tasks entry", "Active tasks entries")} ${long.length === 1 ? "is" : "are"} longer than one line (line ${long.map((entry) => entry.number).join(", ")}); keep the link, owner, and status, and leave the rest to the ledger`,
 			);
 	} else if (open.length > 0) {
 		errors.push(
-			`${file}: ${open.length} open ledger${open.length === 1 ? "" : "s"} in work/; replace Current batch and In progress with '## Active tasks' linking each`,
+			`${file}: ${plural(open.length, "open ledger")} in work/; replace Current batch and In progress with '## Active tasks' linking each`,
 		);
 	} else {
 		for (const section of ["Current batch", "In progress"])
@@ -368,6 +473,27 @@ function validateStatus(
 	return { errors, warnings };
 }
 
+function gitIgnores(root: string, file: string): boolean {
+	const result = Bun.spawnSync(["git", "check-ignore", "-q", file], {
+		cwd: root,
+		stdout: "ignore",
+		stderr: "ignore",
+	});
+	return result.exitCode === 0;
+}
+
+async function importsAgents(root: string): Promise<boolean> {
+	const claudePath = path.join(root, "CLAUDE.md");
+	const agentsPath = path.join(root, "AGENTS.md");
+	if (!existsSync(claudePath)) return true;
+	if (
+		existsSync(agentsPath) &&
+		(await realpath(claudePath)) === (await realpath(agentsPath))
+	)
+		return true;
+	return /^@AGENTS\.md\s*$/m.test(await readFile(claudePath, "utf8"));
+}
+
 async function validate(root: string): Promise<Report> {
 	const state = path.join(root, ".agents");
 	const errors: string[] = [];
@@ -379,17 +505,34 @@ async function validate(root: string): Promise<Report> {
 	const ledgers = new Map<string, string | undefined>();
 	const ledgerNames = await ledgerFiles(state);
 	const upkeepPath = path.join(state, "UPKEEP.md");
-	if (present.length === 0 && ledgerNames.length === 0 && !existsSync(upkeepPath))
-		return { errors, warnings };
+	const records = [
+		...present,
+		...ledgerNames.map((name) => `work/${name}`),
+		...(existsSync(upkeepPath) ? ["UPKEEP.md"] : []),
+	];
+	if (records.length === 0) return { errors, warnings };
 
 	const agentsPath = path.join(root, "AGENTS.md");
 	if (!existsSync(agentsPath))
 		errors.push(
-			"missing repository-root AGENTS.md; it must point models to .agents/ (`continuity.ts init` writes the section)",
+			"missing repository-root AGENTS.md; it must point models to .agents/README.md (`continuity.ts init` writes the section)",
 		);
 	else if (!POINTER.test(await readFile(agentsPath, "utf8")))
 		errors.push(
-			"AGENTS.md does not point to .agents/; add the Project records section that `continuity.ts init` writes",
+			"AGENTS.md does not point to .agents/README.md; add the Project records section that `continuity.ts init` writes",
+		);
+	if (!present.includes("README.md"))
+		errors.push(
+			"missing .agents/README.md; it tells models without the skill how to read and keep the records (`continuity.ts init` writes it)",
+		);
+	if (!(await importsAgents(root)))
+		warnings.push(
+			"CLAUDE.md does not import AGENTS.md; add a line '@AGENTS.md' so Claude Code reads the pointer",
+		);
+	const ignored = records.find((name) => gitIgnores(root, `.agents/${name}`));
+	if (ignored)
+		warnings.push(
+			`git ignores .agents/${ignored}; records are tracked unless the user chose not to track them`,
 		);
 
 	for (const name of ledgerNames) {
@@ -401,39 +544,35 @@ async function validate(root: string): Promise<Report> {
 		tail.warnings.push(...result.warnings);
 	}
 	if (existsSync(upkeepPath)) {
-		const text = await readFile(upkeepPath, "utf8");
-		const result = validateUpkeep(text, root);
+		const result = validateUpkeep(await readFile(upkeepPath, "utf8"), root);
 		tail.errors.push(...result.errors);
 		tail.warnings.push(...result.warnings);
 	}
 
-	// Ledgers or an upkeep table without project records are a standalone layout: check them alone.
-	if (present.length > 0)
-		for (const [name, spec] of Object.entries(PROJECT_RECORDS)) {
-			const file = `.agents/${name}`;
-			const filePath = path.join(state, name);
-			if (!existsSync(filePath)) {
-				errors.push(`missing ${file}`);
-				continue;
-			}
-			const text = await readFile(filePath, "utf8");
-			const found = sectionNames(text);
-			for (const section of spec.sections)
-				if (!found.has(section))
-					errors.push(`${file}: missing section '## ${section}'`);
-			for (const placeholder of spec.placeholders)
-				if (text.includes(placeholder))
-					errors.push(`${file}: replace scaffold text '${placeholder}'`);
-			errors.push(...(await brokenLinks(file, text, root)));
-			const tokens = estimateTokens(text);
-			if (tokens > spec.limit) warnings.push(overLimit(file, tokens, spec.limit));
-			if (name === "STATUS.md") {
-				const result = validateStatus(text, ledgers);
-				errors.push(...result.errors);
-				warnings.push(...result.warnings, ...datedHeadings(file, text));
-			}
-			if (name === "DECISIONS.md") warnings.push(...validateDecisions(text));
+	// Each project record exists once the project needs it, so only the present ones are checked.
+	for (const name of present) {
+		const spec = PROJECT_RECORDS[name as keyof typeof PROJECT_RECORDS];
+		if (!spec) continue;
+		const file = `.agents/${name}`;
+		const text = await readFile(path.join(state, name), "utf8");
+		const found = sectionNames(text);
+		for (const section of spec.sections)
+			if (!found.has(section))
+				errors.push(`${file}: missing section '## ${section}'`);
+		for (const placeholder of spec.placeholders)
+			if (text.includes(placeholder))
+				errors.push(`${file}: replace scaffold text '${placeholder}'`);
+		errors.push(...(await brokenLinks(file, text, root)));
+		const tokens = estimateTokens(text);
+		if (tokens > spec.limit) warnings.push(overLimit(file, tokens, spec.limit));
+		if (name !== "README.md") warnings.push(...undecided(file, text));
+		if (name === "STATUS.md") {
+			const result = validateStatus(text, ledgers);
+			errors.push(...result.errors);
+			warnings.push(...result.warnings, ...datedHeadings(file, text));
 		}
+		if (name === "DECISIONS.md") warnings.push(...validateDecisions(text));
+	}
 
 	// Upkeep and ledger results come after the project records' in the report.
 	return {
@@ -449,11 +588,36 @@ async function writeIfMissing(filePath: string, content: string) {
 	return true;
 }
 
-async function init(root: string): Promise<void> {
+function recordName(value: string): string {
+	const name = `${value.replace(/\.md$/i, "").toUpperCase()}.md`;
+	if (!(name in PROJECT_RECORDS))
+		throw new Error(
+			`unknown record '${value}'; use ${Object.keys(PROJECT_RECORDS)
+				.map((key) => key.replace(/\.md$/, ""))
+				.join(", ")}`,
+		);
+	return name;
+}
+
+async function init(
+	root: string,
+	names: readonly string[],
+	ledger: string | undefined,
+): Promise<void> {
 	const created: string[] = [];
-	for (const [name, spec] of Object.entries(PROJECT_RECORDS)) {
+	for (const name of new Set(["README.md", ...names.map(recordName)])) {
+		const spec = PROJECT_RECORDS[name as keyof typeof PROJECT_RECORDS];
 		const filePath = path.join(root, ".agents", name);
-		if (await writeIfMissing(filePath, spec.template))
+		if (spec && (await writeIfMissing(filePath, spec.template)))
+			created.push(path.relative(root, filePath));
+	}
+	if (ledger !== undefined) {
+		if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(ledger))
+			throw new Error(
+				`ledger name '${ledger}' must be lowercase words joined by hyphens`,
+			);
+		const filePath = path.join(root, ".agents", "work", `${ledger}.md`);
+		if (await writeIfMissing(filePath, LEDGER_TEMPLATE))
 			created.push(path.relative(root, filePath));
 	}
 
@@ -479,19 +643,12 @@ async function init(root: string): Promise<void> {
 	// Claude Code reads CLAUDE.md, not AGENTS.md; an import keeps one shared file.
 	const claudePath = path.join(root, "CLAUDE.md");
 	if (await writeIfMissing(claudePath, "@AGENTS.md\n")) created.push("CLAUDE.md");
-	else if (
-		(await realpath(claudePath)) !== (await realpath(agentsPath)) &&
-		!/^@AGENTS\.md\s*$/m.test(await readFile(claudePath, "utf8"))
-	)
+	else if (!(await importsAgents(root)))
 		console.log(
 			`NOTICE: add a line containing @AGENTS.md to ${claudePath} so it shares the repository instructions.`,
 		);
 
-	const ignored = Bun.spawnSync(
-		["git", "check-ignore", "-q", ".agents/README.md"],
-		{ cwd: root, stdout: "ignore", stderr: "ignore" },
-	);
-	if (ignored.exitCode === 0)
+	if (gitIgnores(root, ".agents/README.md"))
 		console.log(
 			"NOTICE: git ignores .agents/; records are tracked unless the user chose otherwise, so ask before leaving them ignored.",
 		);
@@ -504,24 +661,40 @@ async function init(root: string): Promise<void> {
 	}
 }
 
-function parseArgs(args: readonly string[]): { command: string; root: string } {
+function parseArgs(args: readonly string[]): {
+	command: string;
+	root: string;
+	names: string[];
+	ledger: string | undefined;
+} {
 	const command = args[0] ?? "";
 	if (command !== "validate" && command !== "init") throw new Error(USAGE);
-	const index = args.indexOf("--project-root");
-	const value = index >= 0 ? args[index + 1] : undefined;
-	if (!value) throw new Error(`--project-root is required\n\n${USAGE}`);
+	let root: string | undefined;
+	let ledger: string | undefined;
+	const names: string[] = [];
+	for (let index = 1; index < args.length; index++) {
+		const arg = args[index] ?? "";
+		if (arg === "--project-root") root = args[++index];
+		else if (arg === "--ledger" && command === "init") ledger = args[++index];
+		else if (!arg.startsWith("--") && command === "init") names.push(arg);
+		else throw new Error(`unexpected argument '${arg}'\n\n${USAGE}`);
+	}
+	if (!root) throw new Error(`--project-root is required\n\n${USAGE}`);
+	if (ledger === "") throw new Error("--ledger needs a name");
 	return {
 		command,
-		root: path.resolve(value.replace(/^~(?=$|[\\/])/, homedir())),
+		root: path.resolve(root.replace(/^~(?=$|[\\/])/, homedir())),
+		names,
+		ledger,
 	};
 }
 
 async function main(): Promise<number> {
-	const { command, root } = parseArgs(process.argv.slice(2));
+	const { command, root, names, ledger } = parseArgs(process.argv.slice(2));
 	if (!(await stat(root).catch(() => undefined))?.isDirectory())
 		throw new Error(`project root is not a directory: ${root}`);
 	if (command === "init") {
-		await init(root);
+		await init(root, names, ledger);
 		return 0;
 	}
 	const result = await validate(root);

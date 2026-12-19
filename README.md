@@ -145,6 +145,7 @@ script also works when invoked from another directory.
 | `references/` | Guidance that several skills read, such as prompt compression |
 | `package.json`, `bun.lock` | Every skill's packages and the development tools, pinned to exact versions |
 | `downloads/<name>/` | Files a skill's setup downloads, such as the speech model. Git ignores the folder |
+| `.agents/README.md` | How to read and keep this collection's records, for agents without project-continuity |
 | `.agents/UPKEEP.md` | What to recheck over time that no package tool reports, such as the speech models and the copied guget skill |
 | `.agents/work/` | Ledgers for work in progress on this collection |
 
@@ -188,6 +189,9 @@ To update dependencies, list what is behind, then check each row of
 `.agents/UPKEEP.md`:
 
 ```bash
-guget list --project . --outdated
-guget list --project . --vulnerable
+bun outdated
+bun audit
 ```
+
+With [guget](skills/guget/SKILL.md) installed, `guget list --project . --outdated`
+and `--vulnerable` give the same lists.
