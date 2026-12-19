@@ -383,7 +383,7 @@ test("decisions are one line each with a real date and a unique slug; superseded
 		root,
 		".agents/DECISIONS.md",
 		decisions(
-			"- **2026-11-02-whole-records**: Keep records whole.\n- D3: Old format. Superseded by 2026-12-01-new-format.\n- 2026-99-99-bad-date: Not a date.\n- 2026-11-03-dup: First.\n- 2026-11-04-wrapped: Starts here\n  and goes on.\n",
+			"- **2026-11-02-whole-records**: Keep records whole; superseded lines stay.\n- D3: Old format. Superseded by 2026-12-01-new-format.\n- 2026-99-99-bad-date: Not a date.\n- 2026-11-03-dup: First.\n- 2026-11-04-wrapped: Starts here\n  and goes on.\n",
 			"- 2026-10-01-copies: Copy records per task (rejected: drift).\n- 2026-11-03-dup: Again.\n",
 		),
 	);

@@ -236,7 +236,8 @@ function validateDecisions(text: string): string[] {
 	const all = [...binding, ...replaced];
 	const lines = (entries: { number: number }[]) =>
 		entries.map((entry) => entry.number).join(", ");
-	const superseded = binding.filter((entry) => /superseded/i.test(entry.text));
+	// A marker, not any mention: a decision about superseding may use the word.
+	const superseded = binding.filter((entry) => /\bsuperseded by\b|[([]superseded[)\]]/i.test(entry.text));
 	if (superseded.length > 0)
 		warnings.push(
 			`${file}: ${plural(superseded.length, "row")} under Binding decisions marked superseded (line ${lines(superseded)}); move ${superseded.length === 1 ? "it" : "them"} under Superseded decisions, one line each`,
