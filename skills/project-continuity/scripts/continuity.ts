@@ -43,7 +43,7 @@ type Report = { errors: string[]; warnings: string[] };
 const USAGE = `usage: continuity.ts <command> --project-root <directory>
 
 commands:
-  validate                    check the records under .agents/
+  validate [--all]            check the records under .agents/; --all lifts the output budget
   init [RECORD...] [--ledger NAME]
                               create .agents/README.md, the AGENTS.md pointer, and CLAUDE.md,
                               plus each named project record (PLAN, DECISIONS, STATUS, TESTING)
@@ -354,7 +354,7 @@ function validateUpkeep(text: string, root: string): Report {
 	if (
 		!lines
 			.slice(0, header)
-			.some((line) => line.trim() && !line.trim().startsWith("#"))
+			.some((line) => !line.trim().startsWith("#") && /`[^`]+`/.test(line))
 	)
 		warnings.push(
 			`${file}: no line above the table names the package manager's outdated and audit commands, such as \`npm outdated\` and \`npm audit\`; add one so pinned packages get reviewed too`,
@@ -666,16 +666,19 @@ function parseArgs(args: readonly string[]): {
 	root: string;
 	names: string[];
 	ledger: string | undefined;
+	all: boolean;
 } {
 	const command = args[0] ?? "";
 	if (command !== "validate" && command !== "init") throw new Error(USAGE);
 	let root: string | undefined;
 	let ledger: string | undefined;
+	let all = false;
 	const names: string[] = [];
 	for (let index = 1; index < args.length; index++) {
 		const arg = args[index] ?? "";
 		if (arg === "--project-root") root = args[++index];
 		else if (arg === "--ledger" && command === "init") ledger = args[++index];
+		else if (arg === "--all" && command === "validate") all = true;
 		else if (!arg.startsWith("--") && command === "init") names.push(arg);
 		else throw new Error(`unexpected argument '${arg}'\n\n${USAGE}`);
 	}
@@ -686,11 +689,15 @@ function parseArgs(args: readonly string[]): {
 		root: path.resolve(root.replace(/^~(?=$|[\\/])/, homedir())),
 		names,
 		ledger,
+		all,
 	};
 }
 
+// Output goes back to an agent, so it stops at whole lines within this many tokens unless --all.
+const OUTPUT_LIMIT = 2000;
+
 async function main(): Promise<number> {
-	const { command, root, names, ledger } = parseArgs(process.argv.slice(2));
+	const { command, root, names, ledger, all } = parseArgs(process.argv.slice(2));
 	if (!(await stat(root).catch(() => undefined))?.isDirectory())
 		throw new Error(`project root is not a directory: ${root}`);
 	if (command === "init") {
@@ -698,10 +705,26 @@ async function main(): Promise<number> {
 		return 0;
 	}
 	const result = await validate(root);
-	for (const item of result.errors) console.log(`ERROR: ${item}`);
-	for (const item of result.warnings) console.log(`WARNING: ${item}`);
-	if (result.errors.length === 0 && result.warnings.length === 0)
-		console.log("project continuity files are valid");
+	const lines = [
+		...result.errors.map((item) => `ERROR: ${item}`),
+		...result.warnings.map((item) => `WARNING: ${item}`),
+	];
+	let used = 0;
+	let shown = 0;
+	for (const line of lines) {
+		used += estimateTokens(line);
+		if (!all && used > OUTPUT_LIMIT) break;
+		console.log(line);
+		shown++;
+	}
+	if (shown < lines.length) {
+		const errors = Math.max(0, result.errors.length - shown);
+		const warnings = lines.length - shown - errors;
+		console.log(
+			`TRUNCATED: ${plural(errors, "more error", "more errors")} and ${plural(warnings, "more warning", "more warnings")}; rerun with --all to print every line.`,
+		);
+	}
+	if (lines.length === 0) console.log("project continuity files are valid");
 	return result.errors.length > 0 ? 2 : 0;
 }
 

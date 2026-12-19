@@ -16,8 +16,7 @@ Agree with the user on what to build before implementation expands, and write ea
    - **Large feature, or a rework or redesign of one part**: work level. Write one ledger, started with `init --project-root <absolute-root> --ledger <task>`, with research and design notes in `.agents/work/<task>/`. Without project files, the ledger stands alone with only the README and pointer that `init` writes; start a project file only when an answer needs it, such as `DECISIONS.md` for a choice that binds other work.
 
    A project-level redesign also gets a ledger for each independently resumable workstream, and settles every active ledger against the new plan, rescoping or dropping it as continuity's catch-up describes.
-3. If the repository tracks plans or decisions another way, or the validator flags an older layout, ask the user once whether to move it to this layout before writing.
-4. Invoking this skill authorizes creating records at the chosen level. Before writing, name the files you will create or change in one line. Commits still need the user's permission.
+3. Invoking this skill authorizes creating records at the chosen level. Before writing, name the files you will create or change in one line. Commits still need the user's permission.
 
 ## Run decision rounds
 
@@ -31,7 +30,7 @@ In each round, ask every question that can be answered now. Number them, and giv
 
 ## Write as you go
 
-Write the records when you ask the first round, and update them after each answer, so an interrupted inception resumes like any other task. Record only confirmed answers. Keep each open question in the level's open-question section instead of choosing silently, and replace every template line with confirmed content, "None." when nothing applies, or "Not decided; see <that section>." At project level, keep `STATUS.md` at `Phase: definition` until the rounds end.
+Write the records when you ask the first round, and update them after each answer, so an interrupted inception resumes like any other task. Record only confirmed answers. Keep each open question in the level's open-question section instead of choosing silently, and fill template lines as continuity says. At project level, keep `STATUS.md` at `Phase: definition` until the rounds end.
 
 | Answer | Project level | Work level |
 | --- | --- | --- |
@@ -45,7 +44,7 @@ Write the records when you ask the first round, and update them after each answe
 | Open questions | `PLAN.md` Open planning questions, `DECISIONS.md` Open decisions | `Risks and unknowns` |
 | Delivery and commit policy | root `AGENTS.md` | root `AGENTS.md`, or the ledger's `Decisions` when it covers only this task |
 
-At work level with project files, link the ledger from `STATUS.md` Active tasks, and add a `PLAN.md` phase line only when the work is a planned phase or changes the success conditions. Project files name the work and link the ledger; continuity's "Give each fact one home" says what each keeps.
+At work level with project files, link the ledger from `STATUS.md` Active tasks, and add a `PLAN.md` phase line only when the work is a planned phase or changes the success conditions.
 
 ## Completion
 

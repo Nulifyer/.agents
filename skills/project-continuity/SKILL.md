@@ -43,13 +43,13 @@ In the standard layout, records live under `.agents/`, and each exists only once
 
 Without that layout, map these roles onto the repository's records; a standalone ledger still defaults to `.agents/work/<task>.md` and upkeep to `.agents/UPKEEP.md`. When the repository already documents architecture or contracts for contributors, such facts go there instead of `reference/`. User-facing documentation, such as the README and `docs/`, changes only as part of the product, through repo-docs when available. It never stores agent findings, plans, or status.
 
-A project file names a task and links its ledger; the ledger owns everything else about the task. In `PLAN.md`, a phase or scope area a task delivers is one line with the link. In `STATUS.md`, an Active tasks entry is the link, owner, and status. `DECISIONS.md` takes a task's choice only when it binds other work, and `TESTING.md` takes a task's check only once it is a repeatable project gate. If a project-file line would change whenever the ledger changes, it repeats the ledger: replace it with the link. [The artifact contract](references/artifact-contract.md) lists what each project file keeps.
+A project file names a task and links its ledger; the ledger owns everything else about the task. In `PLAN.md`, a phase or scope area a task delivers is one line with the link. In `STATUS.md`, an Active tasks entry is the link, owner, and status. `DECISIONS.md` takes a task's choice only when it binds other work, and `TESTING.md` takes a task's check only once it is a repeatable project gate. If a project-file line would change whenever the ledger changes, it repeats the ledger: replace it with the link.
 
-Move a task decision that becomes project-wide to `DECISIONS.md` and leave a link. Keep clones, caches, build output, datasets, and bulk captures out of `.agents/`: put them in an ignored scratch directory and record how to regenerate them.
+Keep clones, caches, build output, datasets, and bulk captures out of `.agents/`: put them in an ignored scratch directory and record how to regenerate them.
 
 Root `AGENTS.md` must point to `.agents/README.md`, so a model without this skill finds the records. With the first record, run this skill's `scripts/continuity.ts init --project-root <absolute-root>` with Bun: it writes `README.md`, the pointer section, and a `CLAUDE.md` importing `AGENTS.md`, and never overwrites. `init plan status` also starts those records, and `--ledger <name>` a ledger. Replace each template line with confirmed content, "None.", or "Not decided; see <open-question section>." while the question is open.
 
-Read [the artifact contract](references/artifact-contract.md) before adopting or changing the standard layout, when the validator reports a problem, and when the user asks to clean up or shrink the records.
+Read [the artifact contract](references/artifact-contract.md), which lists what each project file keeps, before adopting or changing the standard layout, when the validator reports a problem, and when the user asks to clean up or shrink the records.
 
 ## Coordinate ownership
 
@@ -83,7 +83,7 @@ Complete a task only when its acceptance checks and required integration pass or
 
 Retire a closed ledger once its outcome is accepted or its drop is settled: move decisions later work must keep to `DECISIONS.md`, starting it if needed, as one dated line each, and lasting facts to their home, remove or update every project-file link to it, then move the ledger and its folder to `archive/`. Retire your own task's ledger when you close it, and others during a catch-up or a requested cleanup, not during unrelated work. Delete a record only on request.
 
-When `.agents/` holds any record, resolve `scripts/continuity.ts` from this skill and run `validate --project-root <absolute-root>` with Bun. Fix errors in records the current work needs. A warning marks a record to clean up: do it when the record is yours or the request covers it, otherwise report it. Never create a project record only to satisfy the validator; it needs only `README.md` and the pointer. Passing validation does not prove truthful progress.
+When `.agents/` holds any record, resolve `scripts/continuity.ts` from this skill and run `validate --project-root <absolute-root>` with Bun. Output without a final `TRUNCATED:` line is complete; `--all` prints the rest. Fix errors in records the current work needs. A warning marks a record to clean up: do it when the record is yours or the request covers it, otherwise report it. Never create a project record only to satisfy the validator; it needs only `README.md` and the pointer. Passing validation does not prove truthful progress.
 
 ## Task ledger template
 

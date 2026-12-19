@@ -339,6 +339,23 @@ test("local links in records must resolve, in any form", () => {
 	expect(out).not.toContain("none.md");
 });
 
+test("validator output stops at whole lines within its token budget unless --all", () => {
+	const root = workspace();
+	project(root, parallelStatus);
+	ledgers(root);
+	const links = Array.from({ length: 300 }, (_, index) => `[gone](work/gone-${index}.md)`).join("\n");
+	write(root, ".agents/PLAN.md", `${readFileSync(join(root, ".agents/PLAN.md"), "utf8")}\n${links}\n`);
+	const bounded = run(root);
+	expect(bounded.code).toBe(2);
+	const lines = bounded.out.trim().split("\n");
+	expect(lines.at(-1)).toMatch(/^TRUNCATED: \d+ more errors and 0 more warnings; rerun with --all/);
+	expect(lines.slice(0, -1).every((line) => /^ERROR: .*gone-\d+\.md$/.test(line))).toBe(true);
+	const all = run(root, ["validate", "--all"]);
+	expect(all.code).toBe(2);
+	expect(all.out).not.toContain("TRUNCATED");
+	expect(all.out.match(/gone-\d+\.md/g)?.length).toBe(300);
+});
+
 test("an Active tasks entry longer than one line warns", () => {
 	const root = workspace();
 	ledgers(root);
@@ -436,8 +453,11 @@ test("upkeep rows after a gap are an error, and the table needs the package comm
 	const gap = run(root);
 	expect(gap.code).toBe(2);
 	expect(gap.out).toContain("UPKEEP.md:10: table row after the table ended");
+	const missing = "no line above the table names the package manager's outdated and audit commands";
 	write(root, ".agents/UPKEEP.md", upkeep("", ""));
-	expect(run(root).out).toContain("no line above the table names the package manager's outdated and audit commands");
+	expect(run(root).out).toContain(missing);
+	write(root, ".agents/UPKEEP.md", upkeep("", "# Upkeep\n\nItems no package tool or CI reports.\n\n"));
+	expect(run(root).out).toContain(missing);
 });
 
 test("the older upkeep layout still validates and asks before converting", () => {

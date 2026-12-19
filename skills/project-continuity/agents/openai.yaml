@@ -1,4 +1,4 @@
 interface:
   display_name: "Project Continuity"
-  short_description: "Keep projects and tasks resumable across sessions"
+  short_description: "Keep projects and tasks resumable, and track upkeep"
   default_prompt: "Use $project-continuity to record or resume this project's or task's state."
