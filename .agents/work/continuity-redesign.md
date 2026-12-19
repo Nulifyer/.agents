@@ -16,18 +16,20 @@ Inception agrees what to build and writes the result as continuity records at th
 - [x] The validator enforces the rules in the Decisions below, as `references/artifact-contract.md` lists.
 - [x] Each rule is stated once in continuity; the scaffold README carries a short copy for models without the skill; inception restates none.
 - [x] `bun run check` passes.
+- [x] Each record exists only once needed; the validator requires only the pointer and `.agents/README.md`, and checks every record present.
+- [x] The follow-up review's 10 findings are fixed: standalone `DECISIONS.md`, a pointer check that needs `.agents/README.md`, `init` by record name and `--ledger`, upkeep dates in `Version`, rows after a gap, ledger sections and template text, package review only on upkeep or release checks, decision ID checks, `CLAUDE.md` and git-ignore warnings, and "Not decided" warnings with `Phase: definition`.
 - [x] Routing cases pass: inception-feature, inception-redesign, inception-specced, continuity-handoff, continuity-borrowed, continuity-release, continuity-pin.
-- [x] Behaviour scenarios pass: inception-new-project, inception-large-feature, legacy-layout-ask, upkeep-borrowed-code, create-ledger, place-facts, close-and-retire, compact-records, upkeep-row, pre-release-check.
+- [x] Behaviour scenarios pass after the follow-up fixes: every scenario, including the new close-standalone.
 
 ## Scope
 In: skills/project-continuity/, skills/project-inception/, tests/project-continuity/, tests/routing/cases.ts, README.md, this repo's AGENTS.md pointer and .agents/.
 Out: a summary or query command, deferred until reading the files proves too costly.
 
 ## Current state
-Phase: user review
+Phase: verification
 Dependencies: none
-Integration: `bun run check` passes; routing 24/24 and behaviour 20/20 on Opus, medium effort, 2026-12-19
-Next action: once the user accepts the change, mark this ledger complete and retire it to `.agents/archive/`.
+Integration: committed on main
+Next action: once the user accepts the change, retire this ledger, moving its decisions to a new `DECISIONS.md`.
 
 ## Decisions
 | Decision | Reason | Evidence |
@@ -41,20 +43,24 @@ Next action: once the user accepts the change, mark this ledger complete and ret
 | Decisions are one line each with a `YYYY-MM-DD-slug` ID; rejected alternatives and "Revisit when" are optional; superseded lines are kept and move to `archive/decisions.md` when the file is over its threshold. | Dated and grep-able; no ID collisions across branches. | nulifyer, 2026-12-19 |
 | Upkeep covers anything to recheck over time that tools miss, not only copied code. Columns: Item, Path, Version, Checked, Check for new, Note. `Version` is what is in use; a newer one found goes in Note as "behind: x". Warn when Checked is over 90 days; check before changing a row's Path. | Fits copied items and dated changes; stays compact. | nulifyer, 2026-12-19 |
 | Plain Markdown, one entry per line so grep is the query tool; no new tool now. | A model without the skill cannot find skill scripts. | nulifyer, 2026-12-19 |
+| Each record exists only once the project needs it; `README.md` comes with the first record of any kind. | Each file serves its own purpose. | nulifyer, 2026-12-19 |
+| Pinned packages are reviewed upstream on upkeep and release checks from the package manager's own outdated and audit commands, named in the first line of `UPKEEP.md`; guget only when installed. | Users may not have guget. | nulifyer, 2026-12-19 |
 
 ## Findings
 | Finding | Evidence | Status |
 | --- | --- | --- |
 | An independent review of both skills found records hard to find without the skill, decisions without dates, duplicated format rules, and upkeep unfit for copied code. | The rules and checks above | settled |
+| A follow-up review found ledger-only layouts losing decisions, a pointer check any `.agents/` mention passed, unchecked upkeep dates and rows, and unchecked ledgers. | tests/project-continuity/continuity.test.ts | settled |
 
 ## Changes
 | Path or artifact | Change | Verification |
 | --- | --- | --- |
 | skills/project-continuity/ | format module, `init`, validator checks, rules in SKILL.md and references | tests/project-continuity/continuity.test.ts |
 | skills/project-inception/ | level choice, questions per mode, write as you go, answer mapping, completion by validator; `bootstrap.ts` removed | |
-| tests/project-continuity/behavior/, tests/routing/cases.ts | fixtures in current layouts; 4 scenarios and 5 routing cases added | routing 24/24; behaviour 20/20 after the pointer and hold fixes |
-| AGENTS.md, .gitignore, .agents/ | pointer section; upkeep table in the Path layout; ledgers tracked | validator passes on this repo |
+| tests/project-continuity/behavior/, tests/routing/cases.ts | fixtures in current layouts; 6 scenarios and 4 routing cases added | routing 24/24; behaviour 19 scenarios, 2 runs each, all 2/2 after fixing two test defects and the rescope wording in catch-up.md |
+| AGENTS.md, .gitignore, .agents/ | pointer section; `.agents/README.md`; upkeep table in the Path layout with the package command line; ledgers tracked | validator passes on this repo |
 
 ## Risks and unknowns
 - Requiring an `AGENTS.md` pointer for a standalone ledger adds a root file to repos that had none.
 - Not agreed: making `PLAN.md` Product and Architecture boundaries optional, and pointers in harness files other than `AGENTS.md` and `CLAUDE.md`.
+- `git ignores` is a warning even after a user opts out of tracking.
