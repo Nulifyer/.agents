@@ -97,10 +97,12 @@ export function htmlToMd(src: string, image: ImageRef = (_s, alt) => (alt ? `[im
 		flush();
 		if (out.length && out.at(-1) !== "") out.push("");
 	};
-	const inline = (h: H): string => {
+	// With pre set, line breaks and indentation stay, and code is not marked: the text goes inside a fence.
+	const inline = (h: H, pre = false): string => {
 		let s = "";
 		for (const k of h.kids) {
-			if (typeof k === "string") s += k.replace(/\s+/g, " ");
+			if (typeof k === "string") s += pre ? k : k.replace(/\s+/g, " ");
+			else if (pre && k.tag !== "br" && k.tag !== "img") s += inline(k, true);
 			else if (k.tag === "br") s += "\n";
 			else if (k.tag === "img") s += image(k.attrs["src"] ?? "", k.attrs["alt"] ?? k.attrs["title"] ?? "");
 			else if (k.tag === "a") {
@@ -131,7 +133,7 @@ export function htmlToMd(src: string, image: ImageRef = (_s, alt) => (alt ? `[im
 				out.push("---", "");
 			} else if (t === "pre") {
 				gap();
-				out.push("```", inline(k).replace(/^\n|\n$/g, ""), "```", "");
+				out.push("```", inline(k, true).replace(/^\r?\n|\s+$/g, ""), "```", "");
 			} else if (t === "ul" || t === "ol") {
 				if (!list) gap();
 				else flush();
@@ -155,7 +157,8 @@ export function htmlToMd(src: string, image: ImageRef = (_s, alt) => (alt ? `[im
 					const inner = htmlToMd(serialize(k), image);
 					out.push(...inner.split("\n").map((l) => (l ? `> ${l}` : ">")), "");
 				} else {
-					gap();
+					// A paragraph that opens a list item stays on the marker's line.
+					if (!/^ *(?:-|\d+\.) \s*$/.test(line)) gap();
 					walk(k, depth, list);
 					gap();
 				}

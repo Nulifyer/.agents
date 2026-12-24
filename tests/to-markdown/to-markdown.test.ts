@@ -329,6 +329,11 @@ describe("saved HTML page", () => {
 	});
 });
 
+test("HTML code blocks keep their lines, and a paragraph in a list item stays on the marker's line", async () => {
+	const file = await input("code.html", "<p>Run:</p><pre><code>if x:\n    go()\n# done\n</code></pre><ul>\n <li>\n <p>one <code>a</code></p>\n </li><li><p>two</p></li></ul><ol><li><p>first</p></li></ol>");
+	expect(await run([file])).toContain("Run:\n\n```\nif x:\n    go()\n# done\n```\n\n- one `a`\n\n- two\n\n1. first");
+});
+
 const speechReady = !!(Bun.which("ffmpeg") && (Bun.which("whisper-cli") || Bun.which("whisper-cpp")));
 test.skipIf(!speechReady)("audio is transcribed with timestamps", async () => {
 	const out = await run([fixture("speech.wav")]).catch((e: Error) => e.message);

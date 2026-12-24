@@ -11,7 +11,7 @@ import { DEFAULT_BUDGET, fullText, parsePart, render } from "./lib/output.ts";
 import { skillTempDir } from "../../../lib/temp.ts";
 import { openZip, openZipFile, type Zip } from "../../../lib/zip.ts";
 
-const READER_VERSION = "2.2";
+const READER_VERSION = "2.3";
 const CACHE_ENTRIES = 100;
 const MIN_BUDGET = 200;
 // A sheet kept as runs is written out in full in document.md up to this many times the input's size plus a million
